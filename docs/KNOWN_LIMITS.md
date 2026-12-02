@@ -78,7 +78,7 @@ Status: ⬜ open · 🟨 planned (phase noted) · ✅ fixed (note the commit or 
 
 | # | Limit | Effect | Fix idea | Status |
 |---|---|---|---|---|
-| L33 | App uses build 1.60.1.70888; wago.tools has 1.60.1.71139 (4 builds newer) | Talents/spells may be out of date at launch | `tools/refresh_build.py --switch`, review report, re-run goldens | ⬜ |
+| L33 | App uses build 1.60.1.70888; wago.tools has 1.60.1.71139 (4 builds newer) | Talents/spells may be out of date at launch | `tools/refresh_build.py --switch`, review report, re-run goldens | ✅ App now on 1.60.1.71139 (2026-12-02, report in docs/research/refresh-1.60.1.70888-to-1.60.1.71139.md); 5 talent values and 17 spells changed, no golden moved; Fengus' Ferocity spell power 230 -> 115. Wrack, Maelstrom Weapon, Stormstrike (100%/8 s) and Vampiric Embrace mechanics changed (Q83) |
 | L34 | No favicon, no social preview (Open Graph) tags | Looks unfinished when shared | Add icon + og/twitter meta | ⬜ |
 | L35 | No React error boundary: a render error blanks the whole page | Bad first impression on edge cases | Error boundary with "reset build" + report link | ⬜ |
 | L36 | No feedback / bug-report link, and no visible "beta: numbers unverified in game" notice despite ~80 open questions | Users can't report wrong numbers; may over-trust values | Header notice + link to GitHub issues (or a form) | ⬜ |

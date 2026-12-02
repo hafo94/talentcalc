@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 
-const DATA_DIR = "data/generated/1.60.1.70888"; // tools/refresh_build.py --switch rewrites this
+const DATA_DIR = "data/generated/1.60.1.71139"; // tools/refresh_build.py --switch rewrites this
 const TALENTS_DIR = `${DATA_DIR}/talents`;
 
 export const GOLDEN = "#v1.mage.60.0.89IzHQsNCgkLExETCwkTFQ0N";

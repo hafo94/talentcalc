@@ -52,7 +52,7 @@ def main(argv):
     if "--limit" in argv:
         limit = int(argv[argv.index("--limit") + 1])
         args = [a for a in args if a != str(limit)]
-    d = args[0] if args else os.path.join("data", "generated", "1.60.1.70888")
+    d = args[0] if args else os.path.join("data", "generated", "1.60.1.71139")
     icons = collect(d)
     if limit:
         icons = icons[:limit]

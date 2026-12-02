@@ -21,7 +21,7 @@ class TestPhase4(unittest.TestCase):
             self.assertTrue(all(c["classId"] == f["classId"] for c in f["abilities"]), tok)
             ids |= {s["id"] for s in f["spells"]}
         self.assertEqual(ids, {s["id"] for s in full["spells"]})
-        self.assertEqual(len(full["spells"]), 2340)
+        self.assertEqual(len(full["spells"]), 2342)
 
     def test_judgement_closure(self):
         pal = {s["id"]: s for s in load(self.d, "spells/paladin.json")["spells"]}

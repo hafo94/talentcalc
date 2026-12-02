@@ -3,7 +3,7 @@
 # from wago.tools as CSV. Usage: tools/research/fetch_db2.sh [BUILD] [OUT_DIR]
 # Find the latest build: curl -s https://wago.tools/api/builds | jq -r '.wowf[0].version'
 set -euo pipefail
-BUILD="${1:-1.60.1.70888}"
+BUILD="${1:-1.60.1.71139}"
 OUT="${2:-data/raw/$BUILD}"
 mkdir -p "$OUT"
 TABLES=(

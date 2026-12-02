@@ -18,7 +18,7 @@ calculator + DPS calculator. It is a static web app (Vite + React + TS web app; 
 ## Commands
 - Fetch data: `tools/research/fetch_db2.sh <build> data/raw/<build>` (latest build: wago.tools `/api/builds` → `wowf`)
 - Fetch Classic Era items (weapon fallback): `tools/pipeline/fetch_era_items.sh 1.15.9.70576`
-- Build data: `python3 tools/pipeline/build_data.py --build 1.60.1.70888` → `data/generated/<build>/` (commit it; never hand-edit)
+- Build data: `python3 tools/pipeline/build_data.py --build 1.60.1.71139` → `data/generated/<build>/` (commit it; never hand-edit)
 - Test pipeline: `python3 -m unittest discover -s tools/pipeline/tests -t tools -v`
 - Data refresh: `python3 tools/refresh_build.py [--build X] --date YYYY-MM-DD` (report only; `--switch` points the app at the build)
 - Research dumps: `python3 tools/research/extract_research.py data/raw/<build> docs/research`

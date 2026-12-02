@@ -1,6 +1,6 @@
 # Data sources and research findings
 
-Last researched: 2026-11-12, WoW Forever build **1.60.1.70888** (product `wowf`).
+Last researched: 2026-11-12 (build 1.60.1.70888); data refreshed 2026-12-02 to WoW Forever build **1.60.1.71139** (product `wowf`; diff in `docs/research/refresh-1.60.1.70888-to-1.60.1.71139.md`). Sections below that quote 70888 values were checked on that build; the refresh changed only the values listed in the report.
 
 ## Where the data comes from
 

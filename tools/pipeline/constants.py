@@ -1,7 +1,7 @@
 """Pipeline constants. Anything not confirmed in game is tagged [VERIFY] with its source."""
 import re
 
-BUILD_DEFAULT = "1.60.1.70888"
+BUILD_DEFAULT = "1.60.1.71139"
 ERA_BUILD_DEFAULT = "1.15.9.70576"
 PIPELINE_VERSION = 4
 

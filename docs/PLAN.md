@@ -49,7 +49,7 @@ Status legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 - [x] Pipeline tests (node counts per spec, known talents present, Fireball r1 = 14–22, Sulfuras = 223–372)
 - [x] `coverage.json`: each talent marked generic / special / unsupported
 
-Output: `data/generated/1.60.1.70888/` (447 talents, 2,300 spells, 2,721 weapons). Remaining work is data verification in game (OPEN_QUESTIONS Q16–Q27), not pipeline code.
+Output: `data/generated/<build>/` (first built on 1.60.1.70888) (447 talents, 2,300 spells, 2,721 weapons). Remaining work is data verification in game (OPEN_QUESTIONS Q16–Q27), not pipeline code.
 
 ## Phase 2 — Talent calculator (Classic UI parity) ✅
 - [x] Vite + React + TS scaffold, lint, Vitest, Playwright, GitHub Pages deploy workflow
@@ -127,8 +127,13 @@ Output: manual `level1`/`minLevel` data, `src/state/{insight,weights,compare}.ts
 ## Planned phases complete
 Phases 0–7 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md).
 
+## Launch polish (2026-12-02)
+- [x] L33: data refreshed to build 1.60.1.71139 (report in `docs/research/`; no golden moved; Fengus' Ferocity manual value fixed)
+- [ ] L36: beta notice + feedback links
+- [ ] L35: error boundaries
+- [ ] L34: favicon + Open Graph preview
+
 ## Next ideas
-1. Switch to Forever build 1.60.1.70938 (or the newest) with `tools/refresh_build.py --switch` and re-derive the moved goldens.
 2. L1: full item slots (armor export).
 3. L2: mana/MP5/spirit gear, then unlimited mana off by default.
 4. L11/L12: promote tier-2 specs and add the next talent handlers.

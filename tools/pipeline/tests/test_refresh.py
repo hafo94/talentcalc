@@ -14,7 +14,7 @@ GEN = os.path.join(ROOT, "data", "generated", BUILD)
 
 class TestRefresh(unittest.TestCase):
     def test_current_build_matches_vite_config(self):
-        self.assertEqual(refresh.current_build(), "1.60.1.70888")
+        self.assertEqual(refresh.current_build(), "1.60.1.71139")
 
     def test_every_switch_pattern_matches_once(self):
         for rel, pat in refresh.SWITCH:

@@ -19,7 +19,7 @@
     "types": ["vite/client"],
     "baseUrl": ".",
     "paths": {
-      "@data/*": ["data/generated/1.60.1.70888/*"],
+      "@data/*": ["data/generated/1.60.1.71139/*"],
       "@manual/*": ["data/manual/*"],
       "@/*": ["src/*"]
     }

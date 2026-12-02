@@ -1,0 +1,266 @@
+{
+ "build": "1.60.1.71139",
+ "eraBuild": "1.15.9.70576",
+ "generatedAt": "2026-12-02",
+ "pipelineVersion": 4,
+ "options": {
+  "includeHiddenNodes": false,
+  "eraFallback": true
+ },
+ "iconUrlTemplate": "https://render.worldofwarcraft.com/us/icons/56/{icon}.jpg",
+ "iconUrlFallback": "https://wow.zamimg.com/images/wow/icons/large/{icon}.jpg",
+ "rawTables": [
+  {
+   "name": "CharBaseInfo",
+   "rows": 56,
+   "sha256": "6894b5d04495e875c3f08085630b951abeda6b798b5ed47de4f3405dd346cbc2"
+  },
+  {
+   "name": "ChrClasses",
+   "rows": 9,
+   "sha256": "e08c2f00e1652ff6857734915d649a80d8a2a86419986f59dbe82ba3a6975597"
+  },
+  {
+   "name": "ChrRaces",
+   "rows": 58,
+   "sha256": "8d61c45ec7d23535c3916642ae4b3a8341e38ac0cdca817144536b954488bd23"
+  },
+  {
+   "name": "CreatureFamily",
+   "rows": 27,
+   "sha256": "7ba620ec805373038287cce591422996d963b85868c2e1f41a4b89d4e0713a6c"
+  },
+  {
+   "name": "CurvePoint",
+   "rows": 43185,
+   "sha256": "30928d3e5eefa4fbc87232ffbc9b9c295ec88ac63ff96c143083c15c96b5b7c5"
+  },
+  {
+   "name": "ExpectedStat",
+   "rows": 133,
+   "sha256": "f8e8918417d6f852bd4e443d80c534db89b489915d7127de6d48d4c3d5d92848"
+  },
+  {
+   "name": "Item",
+   "rows": 32011,
+   "sha256": "0f3a75bdd765a2138181e771f68a93be8a0f5124468164c40615b1e664582744"
+  },
+  {
+   "name": "ItemDamageAmmo",
+   "rows": 1000,
+   "sha256": "c966f96b2238ccfd4c37b62ce9503d783fbbdbd40bb07e42e88f5b806f92d565"
+  },
+  {
+   "name": "ItemDamageOneHand",
+   "rows": 100,
+   "sha256": "591fd04d419f2cf878e614bec4c37aed120f00291c82b0c54799a24afbce6f7f"
+  },
+  {
+   "name": "ItemDamageRanged",
+   "rows": 100,
+   "sha256": "8b1516f55d59eaa4e7c42f6ce1d7554dd263224cc7c54e482f6cb84f94a84095"
+  },
+  {
+   "name": "ItemDamageThrown",
+   "rows": 100,
+   "sha256": "8e22434b5099a25f5bf07807088373d86d3486ecee79168a0c25ebf0e1384626"
+  },
+  {
+   "name": "ItemDamageTwoHand",
+   "rows": 100,
+   "sha256": "36061d34a6a15fc594be9a69afa0e5f29d1e4892fe88e593e2fac67539ff3f44"
+  },
+  {
+   "name": "ItemDamageWand",
+   "rows": 100,
+   "sha256": "652c2f8ea55caec49be8eff4a19249ef9b50a378482beb09fc907ccf3b684365"
+  },
+  {
+   "name": "ItemSparse",
+   "rows": 19403,
+   "sha256": "04ef3ef49aed8f98b0ffe357f980b08afd6e32b62ef592afe03e620ab95e6648"
+  },
+  {
+   "name": "ManifestInterfaceData",
+   "rows": 134284,
+   "sha256": "71b82f75741b87ad38c82bb73cba99b3e3bdeb6c0c00e09dde1298dafce31441"
+  },
+  {
+   "name": "RandPropPoints",
+   "rows": 300,
+   "sha256": "e4a41af2ea8dc344c0c1ce36b26cba741b7f393cb74197e52d9893e6cb223db5"
+  },
+  {
+   "name": "SkillLine",
+   "rows": 154,
+   "sha256": "f3867d43ab42d1f5278e6e5028d0151bc06e4ef8e5cbd790a20df6ee57aa654d"
+  },
+  {
+   "name": "SkillLineAbility",
+   "rows": 7854,
+   "sha256": "ecdc96fca011a72281802b0a10e6e36dbcc9c072c2dfae93b5ceaa9f31aa74e7"
+  },
+  {
+   "name": "Spell",
+   "rows": 32511,
+   "sha256": "cc8e495092e5030ccfc2719dd052948cb7e6debca79584260abd560582b855fc"
+  },
+  {
+   "name": "SpellAuraOptions",
+   "rows": 12778,
+   "sha256": "f59b1df836030d61119277b6230afcccf81f1f3933e2cb186e2ac2c534c4fea3"
+  },
+  {
+   "name": "SpellCastTimes",
+   "rows": 72,
+   "sha256": "f94e1e3a3495d11af875fd7b007124fdd660a19ba626bc1de00a609da81f25d8"
+  },
+  {
+   "name": "SpellCategories",
+   "rows": 10829,
+   "sha256": "3581bb0723f3064f7cc986cd9f55eda45e19f0baf926ed8710b1a6918cd72887"
+  },
+  {
+   "name": "SpellClassOptions",
+   "rows": 6117,
+   "sha256": "edcbed0d39029f80ebb1ca5d4c5e6e8414b53c0f05463280de6a0ceffa796a4f"
+  },
+  {
+   "name": "SpellCooldowns",
+   "rows": 4543,
+   "sha256": "8057a49fd5c0e627f31117be362f8a7ac55d822997ec4ef2dd8a0615da7b7542"
+  },
+  {
+   "name": "SpellDuration",
+   "rows": 135,
+   "sha256": "422876b9cca2c40fcc18346a0d914afc0001dded0ae3c450ad4505b8a6fbc765"
+  },
+  {
+   "name": "SpellEffect",
+   "rows": 43551,
+   "sha256": "970158fb0ea34695b1d59837a8a612d72b76592f941324372095e1566ea461f2"
+  },
+  {
+   "name": "SpellEquippedItems",
+   "rows": 1902,
+   "sha256": "58ab02a681f54ca671c3c68868d9c91fa9e1c3818e4cb8f05736b1ad671a9077"
+  },
+  {
+   "name": "SpellLevels",
+   "rows": 13085,
+   "sha256": "f7a4ee0244a9363e15a2aec0cc69525d7b1e75e11518df920608b285eedd4fc8"
+  },
+  {
+   "name": "SpellMisc",
+   "rows": 32489,
+   "sha256": "f57f7cd3c95d829ae90fe450b8068545beece192a112693da4ce81ee29034690"
+  },
+  {
+   "name": "SpellName",
+   "rows": 32511,
+   "sha256": "02128e7f52b8741d2bd144f273cad5e29da384636096087f567db8734a939934"
+  },
+  {
+   "name": "SpellPower",
+   "rows": 3506,
+   "sha256": "d43b0717da328aee33d4ad6b4ca4ad27f2be0cade45404c93761a15cca4adbe4"
+  },
+  {
+   "name": "SpellRadius",
+   "rows": 54,
+   "sha256": "0012d7de3a0c45f2a290790c5a3aff332623c3b38ed71749a6157c300f13805b"
+  },
+  {
+   "name": "SpellRange",
+   "rows": 61,
+   "sha256": "30734ead3acfb44c57737ed7c9f8ff2feafda2fbffa291711d4c4afef989b1b3"
+  },
+  {
+   "name": "SpellShapeshift",
+   "rows": 3461,
+   "sha256": "65cd63a8fb6648153ab8f2ffd7811a4bfb613cb666eb714d5fb1a17f14cd9370"
+  },
+  {
+   "name": "TalentTab",
+   "rows": 27,
+   "sha256": "9539a388c0e697381f7574247488da528f2647099db4c39096bdb2a8695139b9"
+  },
+  {
+   "name": "TraitCond",
+   "rows": 171,
+   "sha256": "a31a62336d785cc8a5b4bf98a5bc27c62917ecbdcdc26a1a8e87188f70cc894a"
+  },
+  {
+   "name": "TraitCurrency",
+   "rows": 2,
+   "sha256": "b2d6ef2dd53501743263af16368e3b2808f917a2356fd9ada6d0870b15c90ef5"
+  },
+  {
+   "name": "TraitCurrencySource",
+   "rows": 187,
+   "sha256": "0c32187176b04241f487a175503208f19731ca006dcbd0d6010ad821776417e4"
+  },
+  {
+   "name": "TraitDefinition",
+   "rows": 665,
+   "sha256": "4c29bf0710067d94d87051dfa216ac1dbc96b7651043ce171d787012d92daea7"
+  },
+  {
+   "name": "TraitDefinitionEffectPoints",
+   "rows": 664,
+   "sha256": "8f3412e50806545a6954f197640c52b6f05146c6ecb9ce36f113341d681b1bc2"
+  },
+  {
+   "name": "TraitEdge",
+   "rows": 99,
+   "sha256": "f9ca4c42cfa671c7e8b7bb80f12854a1a62a8a78d86e18b4205b3015219c2d85"
+  },
+  {
+   "name": "TraitNode",
+   "rows": 559,
+   "sha256": "f7f37eead7e7641cdbecdb1c548276ae1e5c1776eb5ad0539b88770a78979d44"
+  },
+  {
+   "name": "TraitNodeEntry",
+   "rows": 666,
+   "sha256": "dccff303039c45dc3355d8d525a664db2a87de9a17bbec133f5859755e9152b0"
+  },
+  {
+   "name": "TraitNodeGroupXTraitCond",
+   "rows": 171,
+   "sha256": "14e3713a9108330a52cb03c2780a465cc4fa4f1c5787dc8299a3f2804c46b9c9"
+  },
+  {
+   "name": "TraitNodeGroupXTraitNode",
+   "rows": 2159,
+   "sha256": "4919292c550a0d90c5fcf86772144b98125fea51063bcdc7ac6858ed151be90d"
+  },
+  {
+   "name": "TraitNodeXTraitNodeEntry",
+   "rows": 562,
+   "sha256": "7e9fb84e1256434748b1763365ea7498e0d6dd4871f789ad2a1c39925c071492"
+  }
+ ],
+ "eraRawTables": [
+  {
+   "name": "ItemSparse",
+   "rows": 24442,
+   "sha256": "eef48b88d1af6ea23872155819dc59342204b2f34c0b613df0405ef06f7a5145"
+  }
+ ],
+ "counts": {
+  "classes": 9,
+  "specs": 27,
+  "talents": 447,
+  "hiddenTalents": 0,
+  "spells": 2342,
+  "abilityChains": 547,
+  "weapons": 2721,
+  "weaponsEraFallback": 1612,
+  "ammo": 27,
+  "targetLevels": 63,
+  "petFamilies": 27,
+  "pets": 24,
+  "petSpells": 229
+ }
+}
