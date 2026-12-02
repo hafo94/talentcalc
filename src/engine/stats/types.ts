@@ -47,6 +47,9 @@ export interface BonusStats {
   spellCrit: number;
   haste: number; // melee, ranged and spell
   weaponSkill: number; // every weapon slot
+  healing: number; // Phase 8: bonus healing ("+X healing" gear, item stat 41)
+  mp5: number; // Phase 8: mana per 5 seconds (item stat 43)
+  armor: number; // Phase 8: armor from gear (leveling damage taken)
 }
 
 export interface SourcedEffect extends StatEffect {
@@ -96,6 +99,16 @@ export interface CharacterStats {
   weapons: Record<AttackSlot, WeaponDamage | null>;
   damageDone: SourcedEffect[]; // recorded aura-79 modifiers, applied in Phase 4
   hasSpellCrit: boolean; // class has an Int -> spell crit ratio
+  /** Phase 8: bonus healing = spell power (gear, all schools) + healing gear + aura 135/175 effects. */
+  healingPower: Stat;
+  healingDone: SourcedEffect[]; // aura 136 (healingDonePct) and aura 50 (healCritPct) modifiers
+  /** Phase 8: mana regeneration (null for rage/energy classes). */
+  manaRegen: {
+    spirit: Stat; // mana per second from Spirit outside the five-second rule
+    mp5: Stat; // mana per 5 seconds, always (gear, buffs)
+    whileCasting: Stat; // % of the Spirit regeneration that continues inside the five-second rule (aura 134)
+  } | null;
+  armor: Stat; // Phase 8: 2 x Agility + gear armor [VERIFY]
 }
 
 export interface TargetInput {

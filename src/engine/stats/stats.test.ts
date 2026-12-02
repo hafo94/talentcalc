@@ -227,12 +227,20 @@ describe("talent conditions", () => {
 });
 
 describe("generic mapper over every talent (max rank, Arcanite Reaper + Rhok'delar)", () => {
+  // Phase 8: aura 134 (Meditation ...), 175 (Natural Instinct, Spiritual Guidance) and 50 (Holy Power) are mapped
   const APPLIED: Record<string, string[]> = {
     warrior: ["Cruelty"],
-    paladin: ["Divine Intellect", "Precision", "Conviction", "Champion of the Light"],
-    hunter: ["Lethal Attacks", "Careful Aim", "Surefooted", "Lightning Reflexes"],
+    paladin: [
+      "Reverence",
+      "Holy Power",
+      "Divine Intellect",
+      "Precision",
+      "Conviction",
+      "Champion of the Light",
+    ],
+    hunter: ["Bestial Discipline", "Lethal Attacks", "Careful Aim", "Surefooted", "Lightning Reflexes"],
     rogue: ["Malice", "Precision", "Weapon Expertise", "Serrated Blades"],
-    priest: ["Mental Strength", "Spiritual Guidance"],
+    priest: ["Mental Strength", "Meditation", "Spiritual Guidance"],
     shaman: [
       "Thundering Strikes",
       "Ancestral Knowledge",
@@ -240,10 +248,18 @@ describe("generic mapper over every talent (max rank, Arcanite Reaper + Rhok'del
       "Toughness",
       "Mental Quickness",
       "Tidal Focus",
+      "Mindfulness",
     ],
-    mage: ["Arcane Subtlety", "Arcane Mind", "Arcane Instability", "Precision"],
+    mage: ["Arcane Subtlety", "Arcane Meditation", "Arcane Mind", "Arcane Instability", "Precision"],
     warlock: ["Suppression", "Demonic Embrace"],
-    druid: ["Nature's Majesty", "Nature's Reach", "Heart of the Wild", "Living Spirit"],
+    druid: [
+      "Nature's Majesty",
+      "Nature's Reach",
+      "Natural Instinct",
+      "Heart of the Wild",
+      "Reflection",
+      "Living Spirit",
+    ],
   };
   for (const [token, names] of Object.entries(APPLIED)) {
     it(token, () => {

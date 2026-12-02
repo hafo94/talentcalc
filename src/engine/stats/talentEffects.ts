@@ -12,23 +12,29 @@ export const AURA = {
   MOD_DAMAGE_DONE: 13,
   MOD_STAT: 29,
   MOD_SKILL: 30,
+  MOD_CRITICAL_HEALING_AMOUNT: 50, // Phase 8: Holy Power "+50% critical strike healing bonus", misc[0] school mask [VERIFY]
   MOD_WEAPON_CRIT_PERCENT: 52,
   MOD_HIT_CHANCE: 54,
   MOD_SPELL_HIT_CHANCE: 55,
   MOD_SPELL_CRIT_CHANCE: 57,
   MOD_CASTING_SPEED_NOT_STACK: 65,
   MOD_DAMAGE_PERCENT_DONE: 79,
+  MOD_POWER_REGEN: 85, // Phase 8: misc[0] power type (0 mana): mana per 5 s (Drink, Mageblood "Mana Regeneration")
   MOD_ATTACK_POWER: 99,
   ADD_FLAT_MODIFIER: 107,
   ADD_PCT_MODIFIER: 108,
   MOD_OFFHAND_DAMAGE_PCT: 122,
   MOD_TARGET_RESISTANCE: 123,
   MOD_RANGED_ATTACK_POWER: 124,
+  MOD_MANA_REGEN_INTERRUPT: 134, // Phase 8: Meditation/Reverence/Mindfulness/Reflection "% of mana regeneration while casting"
+  MOD_HEALING_DONE: 135, // Phase 8: bonus healing (Brilliant Wizard Oil effect 1)
+  MOD_HEALING_DONE_PERCENT: 136, // Phase 8: Power Infusion "+20% healing done" [VERIFY]
   MOD_TOTAL_STAT_PERCENTAGE: 137,
   MOD_RANGED_HASTE: 140, // Phase 5: Rapid Fire "+40% ranged attack speed" [VERIFY]
   MOD_ATTACK_POWER_PCT: 166,
   MOD_RANGED_ATTACK_POWER_PCT: 167,
   MOD_SPELL_DAMAGE_OF_STAT_PERCENT: 174,
+  MOD_SPELL_HEALING_OF_STAT_PERCENT: 175, // Phase 8: Spiritual Guidance "healing by up to 25% of your total Spirit"
   MOD_EXPERTISE: 240,
   MOD_ARMOR_PENETRATION_PCT: 280, // Serrated Blades "ignore X% armor" [VERIFY]
   MOD_CRIT_PCT: 290,
@@ -42,8 +48,8 @@ export const AURA = {
 const SPECIAL_AURAS = new Set([4, 42, 231, 226, 332, 109, 36]);
 /** Auras that are not DPS stats (defense, health, armor, regen, threat, immunities, ...). */
 const IGNORED_AURAS = new Set([
-  5, 8, 10, 12, 17, 22, 26, 27, 31, 33, 34, 39, 43, 47, 49, 51, 61, 69, 77, 85, 87, 110, 118, 133, 134, 136,
-  142, 154, 172, 175, 178, 185, 186, 232, 268, 271, 466,
+  5, 8, 10, 12, 17, 22, 26, 27, 31, 33, 34, 39, 43, 47, 49, 51, 61, 69, 77, 87, 110, 118, 133, 142, 154, 172,
+  178, 185, 186, 232, 268, 271, 466,
 ]);
 const WEAPON_SKILL_LINES = new Set(Object.keys(WEAPON_SKILL_LINE_SUBCLASSES).map(Number));
 /** Phase 6: talents active only without a pet. Lone Wolf (415370): "while you do not have an active pet". */
@@ -188,6 +194,29 @@ export function mapAura(e: TalentEffect, v: number): Mapped {
     case AURA.ADD_FLAT_MODIFIER:
     case AURA.ADD_PCT_MODIFIER:
       return { kind: "spellMod" };
+    // Phase 8: healing and mana
+    case AURA.MOD_HEALING_DONE:
+      return { kind: "stat", perSlot: false, effects: [{ key: "healingPower", value: v }] };
+    case AURA.MOD_SPELL_HEALING_OF_STAT_PERCENT:
+      return {
+        kind: "stat",
+        perSlot: false,
+        effects: [{ key: "healingPowerFromStat", stat: statOfIndex(m0), value: v }],
+      };
+    case AURA.MOD_HEALING_DONE_PERCENT:
+      return { kind: "stat", perSlot: false, effects: [{ key: "healingDonePct", value: v }] };
+    case AURA.MOD_CRITICAL_HEALING_AMOUNT:
+      return {
+        kind: "stat",
+        perSlot: false,
+        effects: [{ key: "healCritPct", schools: m0 > 0 ? schoolsOfMask(m0) : undefined, value: v }],
+      };
+    case AURA.MOD_MANA_REGEN_INTERRUPT:
+      return { kind: "stat", perSlot: false, effects: [{ key: "manaRegenWhileCasting", value: v }] };
+    case AURA.MOD_POWER_REGEN:
+      return m0 === 0
+        ? { kind: "stat", perSlot: false, effects: [{ key: "mp5", value: v }] }
+        : { kind: "ignored" };
     default:
       if (SPECIAL_AURAS.has(e.aura)) return { kind: "special" };
       if (IGNORED_AURAS.has(e.aura)) return { kind: "ignored" };

@@ -1,12 +1,14 @@
 import type { AttackSlot, MagicSchool, PrimaryStat, School, Weapon } from "@/data/types";
 import {
   AP_PER_DPS,
+  ARMOR_PER_AGI,
   CRIT_RATING_PER_PCT,
   HASTE_RATING_PER_PCT,
   HIT_RATING_PER_PCT,
   ITEM_STAT,
   OFFHAND_DAMAGE_MULT,
   SKILL_PER_LEVEL,
+  SPIRIT_REGEN,
 } from "./constants";
 import { UnsupportedLevelError } from "./errors";
 import { baseStatsAt } from "./levels";
@@ -322,6 +324,53 @@ export function computeCharacter(input: CharacterInput): CharacterStats {
     };
   };
 
+  // 8. Phase 8: healing power and mana regeneration
+  const statPctParts = (key: "healingPowerFromStat") =>
+    effects
+      .filter((e) => e.key === key && e.stat !== undefined && e.stat !== "all")
+      .map((e) =>
+        part(
+          `${e.label} (${e.value}% of ${STAT_LABEL[e.stat as PrimaryStat]})`,
+          e.kind,
+          (P(e.stat as PrimaryStat) * e.value) / 100,
+        ),
+      );
+  // Forever items: stat 45 is spell power (damage and healing), 41 healing only, 42 damage only (Captain Rackmore's
+  // Tiller: 6 healing + 2 damage, TBC style); auras: 13 is damage only, 135 healing (Brilliant Wizard Oil has both).
+  const healingPower = makeStat([
+    part("Bonus stats (spell power)", "gear", bonus.spellPower),
+    part("Bonus stats (healing)", "gear", bonus.healing),
+    ...itemStat(input, ITEM_STAT.spellPower),
+    ...itemStat(input, ITEM_STAT.spellHealing),
+    ...effectParts(effects, (e) => e.key === "healingPower"),
+    ...statPctParts("healingPowerFromStat"),
+  ]);
+  const regen = SPIRIT_REGEN[input.classToken];
+  const manaRegen = mana
+    ? {
+        spirit: makeStat([
+          part(
+            `Spirit ${r2(P("spi"))} x ${r2(regen.perSpirit)} + ${regen.flat} per 2 s`,
+            "conversion",
+            (regen.flat + regen.perSpirit * P("spi")) / 2,
+          ),
+        ]),
+        mp5: makeStat([
+          part("Bonus stats", "gear", bonus.mp5),
+          ...itemStat(input, ITEM_STAT.manaRegen),
+          ...effectParts(effects, (e) => e.key === "mp5"),
+        ]),
+        whileCasting: makeStat([
+          part("Base", "base", 0),
+          ...effectParts(effects, (e) => e.key === "manaRegenWhileCasting"),
+        ]),
+      }
+    : null;
+  const armor = makeStat([
+    part(`Agility ${r2(P("agi"))} x ${ARMOR_PER_AGI}`, "conversion", P("agi") * ARMOR_PER_AGI),
+    part("Bonus stats", "gear", bonus.armor),
+  ]);
+
   const spellPen = {} as Record<MagicSchool, Stat>;
   for (const sc of MAGIC_SCHOOLS)
     spellPen[sc] = makeStat([
@@ -366,5 +415,9 @@ export function computeCharacter(input: CharacterInput): CharacterStats {
     },
     damageDone: effects.filter((e) => e.key === "damageDonePct"),
     hasSpellCrit: intPer !== undefined,
+    healingPower,
+    healingDone: effects.filter((e) => e.key === "healingDonePct" || e.key === "healCritPct"),
+    manaRegen,
+    armor,
   };
 }

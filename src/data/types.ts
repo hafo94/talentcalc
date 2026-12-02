@@ -232,12 +232,14 @@ export type EffectKey =
   | "haste" | "meleeHaste" | "rangedHaste" | "spellHaste"
   | "weaponSkill" | "weaponDamage" | "offhandDamagePct" | "expertise"
   | "armorPenPct" | "spellPen" | "damageDonePct"
-  | "targetArmor" | "targetResist" | "targetDamageTakenPct";
+  | "targetArmor" | "targetResist" | "targetDamageTakenPct"
+  // Phase 8: healing and mana
+  | "healingPower" | "healingPowerFromStat" | "healingDonePct" | "healCritPct" | "mp5" | "manaRegenWhileCasting";
 export interface StatEffect {
   key: EffectKey;
   value: number;
-  stat?: PrimaryStat | "all"; // stat, statPct, spellPowerFromStat, attackPowerFromStat, rangedAttackPowerFromStat
-  schools?: School[]; // spellPower, spellPen, damageDonePct, target*: absent = all magic schools (all schools for damageDonePct)
+  stat?: PrimaryStat | "all"; // stat, statPct, spellPowerFromStat, attackPowerFromStat, rangedAttackPowerFromStat, healingPowerFromStat
+  schools?: School[]; // spellPower, spellPen, damageDonePct, healCritPct, target*: absent = all magic schools (all schools for damageDonePct)
   slots?: AttackSlot[]; // weaponCrit, weaponHit, weaponSkill, weaponDamage, damageDonePct: absent = every weapon slot
   // (damageDonePct with slots: only weapon attacks from those slots, e.g. Wand Specialization)
 }
@@ -464,6 +466,10 @@ export interface SpecRotation {
   entries: RotationEntry[];
   notes: string[];
   noPetNotes?: string[]; // Phase 7: shown only while no pet (and no Demonic Sacrifice) is chosen
+  /** Phase 8: healer specs (role "healer"): the damage entries used by the leveling panel (the old tier-3 damage rotation). */
+  solo?: RotationEntry[];
+  /** Phase 8: heal spells for "self-heal between pulls" in the leveling panel, first learnable wins. */
+  selfHeal?: string[];
 }
 export interface RotationsFile {
   _source: string;

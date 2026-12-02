@@ -1,3 +1,5 @@
+import type { ClassToken } from "@/data/types";
+
 // Phase 3 stat-engine constants. Every value is a Classic 1.12 assumption until confirmed in Forever ([VERIFY], Q3/Q4/Q34).
 
 /** src: Classic 1.12, max weapon skill and defense = 5 x level (CALC_MODEL section 2). [VERIFY] */
@@ -59,8 +61,10 @@ export const ITEM_STAT = {
   hasteRating: 36,
   attackPower: 38,
   rangedAttackPower: 39,
+  spellHealing: 41, // Phase 8: "+X healing" (Forever pairs it with a smaller spell damage 42, TBC style)
   spellDamage: 42,
-  spellPower: 45,
+  manaRegen: 43, // Phase 8: mana per 5 seconds
+  spellPower: 45, // damage and healing
 } as const;
 
 /** Weapon proficiency skill lines -> Item.SubclassID (same table as the pipeline). */
@@ -81,6 +85,27 @@ export const WEAPON_SKILL_LINE_SUBCLASSES: Readonly<Record<number, readonly numb
   226: [18],
   228: [19],
 };
+/**
+ * src: vmangos Player::OCTRegenMPPerSpirit (Classic 1.12): mana per 2 s regeneration tick = Spirit x perSpirit + flat,
+ * outside the five-second rule. Warriors and rogues have no mana. Phase 8 moved it here from the simulator. [VERIFY Q59]
+ */
+export const SPIRIT_REGEN: Readonly<Record<ClassToken, { perSpirit: number; flat: number }>> = {
+  druid: { perSpirit: 1 / 5, flat: 15 },
+  hunter: { perSpirit: 1 / 5, flat: 15 },
+  mage: { perSpirit: 1 / 4, flat: 12.5 },
+  paladin: { perSpirit: 1 / 5, flat: 15 },
+  priest: { perSpirit: 1 / 4, flat: 12.5 },
+  shaman: { perSpirit: 1 / 5, flat: 17 },
+  warlock: { perSpirit: 1 / 5, flat: 15 },
+  warrior: { perSpirit: 0, flat: 0 },
+  rogue: { perSpirit: 0, flat: 0 },
+};
+export const REGEN_TICK_SEC = 2;
+/** src: Classic "five-second rule": no Spirit regeneration for 5 s after spending mana (aura 134 talents allow a %). [VERIFY Q59] */
+export const FIVE_SECOND_RULE_SEC = 5;
+/** src: Classic 1.12: armor from Agility = 2 per point (character sheet). [VERIFY] Phase 8 leveling (damage taken). */
+export const ARMOR_PER_AGI = 2;
+
 /** InventoryType 22 = INVTYPE_WEAPONOFFHAND; a requirement with this bit only matches the off-hand slot. */
 export const INVTYPE_OFFHAND_BIT = 1 << 22;
 export const ITEM_CLASS_WEAPON = 2;

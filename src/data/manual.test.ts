@@ -7,7 +7,8 @@ const KEYS: EffectKey[] = [
   "attackPowerPct", "rangedAttackPowerPct", "spellPower", "spellPowerFromStat", "crit", "weaponCrit", "spellCrit", "hit",
   "weaponHit", "spellHit", "attackPowerFromStat", "rangedAttackPowerFromStat", "haste", "meleeHaste", "rangedHaste", "spellHaste", "weaponSkill", "weaponDamage",
   "offhandDamagePct", "expertise", "armorPenPct", "spellPen", "damageDonePct", "targetArmor", "targetResist",
-  "targetDamageTakenPct",
+  "targetDamageTakenPct", "healingPower", "healingPowerFromStat", "healingDonePct", "healCritPct", "mp5",
+  "manaRegenWhileCasting",
 ];
 
 describe("manual data", () => {

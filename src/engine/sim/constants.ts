@@ -1,24 +1,7 @@
 // Phase 5 simulator constants. Classic 1.12 values unless stated; none is confirmed in Forever ([VERIFY], Q59-Q66).
-import type { ClassToken } from "@/data/types";
 
-/**
- * src: vmangos Player::OCTRegenMPPerSpirit (Classic 1.12): mana per 2 s regeneration tick = Spirit x perSpirit + flat.
- * Warriors and rogues have no mana. [VERIFY Q59]
- */
-export const SPIRIT_REGEN: Readonly<Record<ClassToken, { perSpirit: number; flat: number }>> = {
-  druid: { perSpirit: 1 / 5, flat: 15 },
-  hunter: { perSpirit: 1 / 5, flat: 15 },
-  mage: { perSpirit: 1 / 4, flat: 12.5 },
-  paladin: { perSpirit: 1 / 5, flat: 15 },
-  priest: { perSpirit: 1 / 4, flat: 12.5 },
-  shaman: { perSpirit: 1 / 5, flat: 17 },
-  warlock: { perSpirit: 1 / 5, flat: 15 },
-  warrior: { perSpirit: 0, flat: 0 },
-  rogue: { perSpirit: 0, flat: 0 },
-};
-export const REGEN_TICK_SEC = 2;
-/** src: Classic "five-second rule": no Spirit regeneration for 5 s after spending mana (aura 134 talents allow a %). [VERIFY Q59] */
-export const FIVE_SECOND_RULE_SEC = 5;
+/** Phase 8: the mana regeneration constants moved to the stat engine (the analytical mana model uses them too). */
+export { FIVE_SECOND_RULE_SEC, REGEN_TICK_SEC, SPIRIT_REGEN } from "@/engine/stats/constants";
 
 export const MAX_RAGE = 100;
 export const MAX_ENERGY = 100;

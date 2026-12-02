@@ -89,4 +89,7 @@ export const EMPTY_BONUS: BonusStats = {
   spellCrit: 0,
   haste: 0,
   weaponSkill: 0,
+  healing: 0,
+  mp5: 0,
+  armor: 0,
 };
