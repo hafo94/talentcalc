@@ -258,6 +258,8 @@ export function SimPanel() {
   const s = useSim();
   const running = s.status === "running";
   const r = s.result;
+  /** A pure healing rotation: lead with HPS and hide the empty DPS headline. */
+  const healOnly = r !== null && r !== undefined && r.dps.mean === 0 && r.hps.mean > 0;
   const analytical = d.ok && d.damage ? d.damage.totalDps : null;
   const analyticalHps = d.ok && d.damage ? d.damage.result.rotation.effectiveHps : null;
   return (
@@ -296,21 +298,23 @@ export function SimPanel() {
               These results are for an earlier setup. Run the simulation again.
             </p>
           )}
-          <div className={styles.summary}>
-            <span className={styles.dps} data-testid="sim-dps">
-              {fmtDec1(r.dps.mean)}
-            </span>
-            <span className={styles.unit}>DPS ± {fmtDec1(r.dps.stdev)}</span>
-            {r.pet && (
-              <span className={styles.meta} data-testid="sim-pet-dps">
-                incl. {r.pet.name} {fmtDec1(r.pet.dps.mean)} DPS ·{" "}
+          {!healOnly && (
+            <div className={styles.summary}>
+              <span className={styles.dps} data-testid="sim-dps">
+                {fmtDec1(r.dps.mean)}
               </span>
-            )}
-            <span className={styles.meta} data-testid="sim-ci">
-              95% CI {fmtDec1(r.dps.ci95[0])}–{fmtDec1(r.dps.ci95[1])} · min {fmtDec1(r.dps.min)} · max{" "}
-              {fmtDec1(r.dps.max)}
-            </span>
-          </div>
+              <span className={styles.unit}>DPS ± {fmtDec1(r.dps.stdev)}</span>
+              {r.pet && (
+                <span className={styles.meta} data-testid="sim-pet-dps">
+                  incl. {r.pet.name} {fmtDec1(r.pet.dps.mean)} DPS ·{" "}
+                </span>
+              )}
+              <span className={styles.meta} data-testid="sim-ci">
+                95% CI {fmtDec1(r.dps.ci95[0])}–{fmtDec1(r.dps.ci95[1])} · min {fmtDec1(r.dps.min)} · max{" "}
+                {fmtDec1(r.dps.max)}
+              </span>
+            </div>
+          )}
           {r.hps.mean > 0 && (
             <div className={styles.summary}>
               <span className={styles.dps} data-testid="sim-hps">
@@ -326,7 +330,7 @@ export function SimPanel() {
           <p className={styles.meta}>
             {r.config.iterations} iterations of {r.config.fightSec} s, seed {r.config.seed} ·{" "}
             {fmtInt(r.elapsedMs)} ms
-            {analytical !== null && s.key === key && (
+            {!healOnly && analytical !== null && s.key === key && (
               <span data-testid="sim-vs-analytical">
                 {" "}
                 · analytical {fmtDec1(analytical)} ({r.dps.mean >= analytical ? "+" : "−"}

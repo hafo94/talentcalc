@@ -75,6 +75,7 @@ test("simulation reports HPS; compare shows HPS and leveling rows", async ({ pag
   await page.getByTestId("sim-run").click();
   await expect(page.getByTestId("sim-hps")).toHaveText(/^\d+\.\d$/, { timeout: 30_000 });
   await expect(page.getByTestId("sim-hps-ci")).toContainText("analytical");
+  await expect(page.getByTestId("sim-dps")).toHaveCount(0); // a pure healing rotation leads with HPS
   await page.getByTestId("compare-pin").click();
   await expect(page.getByTestId("compare-hps-delta")).toHaveText("+0.0");
   await expect(page.getByTestId("compare-leveling-kph")).toBeVisible();
