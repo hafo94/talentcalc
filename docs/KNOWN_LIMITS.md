@@ -66,4 +66,21 @@ Status: ⬜ open · 🟨 planned (phase noted) · ✅ fixed (note the commit or 
 | L21 | Tree background art is hotlinked from Wowhead's CDN (Q30) | Could break or be disallowed | Can be switched off; consider gradients only | ⬜ |
 | L29 | Compare holds one pinned build (A); the URL grows by one build string | Minor | More slots if wanted | ⬜ |
 
+## Healing, mana efficiency and leveling (found 2026-12-02)
+
+| # | Limit | Effect | Fix idea | Status |
+|---|---|---|---|---|
+| L30 | No healing model at all: heal spells (SpellEffect 10 HEAL, periodic heal aura 8, absorbs), healing power, heal crits and healing talents are not evaluated; healer specs only get a basic damage rotation | No HPS for healers or hybrids | Healing engine reusing the Phase 4 evaluator (heal parts + coefficients), healer rotations | 🟨 Phase 8 |
+| L31 | Mana efficiency is only "mana per second" and "time to out of mana"; no damage-per-mana (DPM) or healing-per-mana (HPM) per ability or rotation | Can't compare efficient vs fast spells | DPM/HPM on ability cards and rotation totals | 🟨 Phase 8 |
+| L32 | No leveling metrics: time to kill a same-level mob (ExpectedStat CreatureHealth), mana per kill, kills per mana bar, downtime (eat/drink), self-healing between pulls | Leveling builds (incl. hybrids) can't be compared | Leveling panel using level presets + regen model | 🟨 Phase 8 |
+
+## Launch readiness (found 2026-12-02)
+
+| # | Limit | Effect | Fix idea | Status |
+|---|---|---|---|---|
+| L33 | App uses build 1.60.1.70888; wago.tools has 1.60.1.71139 (4 builds newer) | Talents/spells may be out of date at launch | `tools/refresh_build.py --switch`, review report, re-run goldens | ⬜ |
+| L34 | No favicon, no social preview (Open Graph) tags | Looks unfinished when shared | Add icon + og/twitter meta | ⬜ |
+| L35 | No React error boundary: a render error blanks the whole page | Bad first impression on edge cases | Error boundary with "reset build" + report link | ⬜ |
+| L36 | No feedback / bug-report link, and no visible "beta: numbers unverified in game" notice despite ~80 open questions | Users can't report wrong numbers; may over-trust values | Header notice + link to GitHub issues (or a form) | ⬜ |
+
 When a limit is fixed, set ✅ with the phase or commit, and keep the row for history.
