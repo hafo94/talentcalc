@@ -22,6 +22,7 @@ Status legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 | 6 | Pets | ✅ | Hunter + Warlock pet damage included in total DPS |
 | 7 | Insight, levels & polish | ✅ | Talent-impact tooltips, stat weights, level selector with level-based targets, compare builds, mobile, deploy |
 | 8 | Healing, mana efficiency & leveling | ✅ | HPS for 5 healer specs and hybrids, DPM/HPM, mana model with sustainable DPS/HPS, healing in the simulator, leveling panel, compare |
+| 9 | Scripted heals + Shaman talent audit | ✅ | Holy Shock, Penance, Prayer of Mending, Light's Vigil, Lay on Hands modeled; every Shaman talent audited with a verdict; talent audit tool for all classes |
 
 ---
 
@@ -139,8 +140,18 @@ Output: manual `level1`/`minLevel` data, `src/state/{insight,weights,compare}.ts
 
 Output: `src/engine/abilities/heal.ts`, `src/engine/leveling`, Healing and Leveling panels, 27 talent handlers. 59 pipeline tests, 347 Vitest tests, 49 Playwright tests. Open items: Q84-Q90.
 
+## Phase 9 — Scripted heals + Shaman talent audit ✅
+- [x] Pipeline v5: `Spell.links` (tooltip references of scripted abilities and imbues) and `Spell.enchant` (weapon imbue enchantment); +165 spells
+- [x] Holy Shock (heal in healing rotations, damage otherwise), Penance (3 ticks), Light's Vigil, Prayer of Mending (heals per cast setting, URL tag 10), Lay on Hands (burst, simulation only); Blizzard, Rain of Fire, Hurricane, Volley, Consecration, Fire Nova through their links
+- [x] Healer defaults: Holy paladin + Light's Vigil, Holy Shock; Discipline + Penance; Holy priest + Prayer of Mending; Retribution + Holy Shock
+- [x] Shaman audit (docs/audits/shaman-talents.md): imbues from the data (Windfury, Rockbiter, Flametongue, Frostbrand), Maelstrom Weapon, Stormstrike debuff, Elemental Devastation handlers, Earth Shock in Elemental/Enhancement, Lightning Mastery / Rage of the Farseer bursts, `learn` prefers active spells
+- [x] "No DPS effect" / "Mana only" / "Simulation only" notes for talents (UI note and talent tooltip)
+- [x] Talent audit tool `npm run audit:talents` (all classes; backlog L43)
+
+Output: `src/engine/abilities/{scripted,imbues}.ts`, `src/engine/rotation/relevance.ts`, `src/audit`, `tools/audit/talents.mjs`, 30 talent handlers. 62 pipeline tests, 371 Vitest tests, 51 Playwright tests. Open items: Q91-Q95.
+
 ## Planned phases complete
-Phases 0–8 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md).
+Phases 0–9 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md).
 
 ## Launch polish (2026-12-02)
 - [x] L33: data refreshed to build 1.60.1.71139 (report in `docs/research/`; no golden moved; Fengus' Ferocity manual value fixed)
@@ -155,7 +166,7 @@ Phases 0–8 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md)
 5. L15: more procs as simulator events.
 6. L22: totems, Shadowfiend, Infernal as timed pets.
 7. The companion addon (section 12 of the Phase 7 plan) to verify Q4/Q25/Q33/Q69/Q76 with character-sheet exports.
-8. L37: export the scripted heal spells (Holy Shock, Penance, Prayer of Mending) with a pipeline closure.
+8. L43: audit the next class with `npm run audit:talents` (Phase 9 backlog).
 
 ---
 

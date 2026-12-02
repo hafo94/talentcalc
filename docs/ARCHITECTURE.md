@@ -252,3 +252,23 @@ data/manual/{rotations,buffs}.json
 Heals are parts of `AbilityResult` (`DamagePart.heal`/`absorb`); the simulator samples them like damage. URL tag 9 = `[overhealPct, targets, selfHeal]` (omitted at 20/3/0), bonus keys 20 healing, 21 mp5, 22 armor. Goldens: `#v2.priest.60.0..CQMoBQE`, `#v2.priest.60.0..AwgU2AQVKBboBw`.
 
 Import direction: `stats` <- `combat` <- `abilities` (incl. `heal`) <- `talents/special` <- `rotation` <- `pets` <- `sim`; `leveling` imports only `abilities` types; `state/derived` calls `levelingEstimate`.
+
+## Phase 9: scripted spells, imbues, talent audit
+
+```
+tools/pipeline/spells.py             description_links, enchant_of: Spell.links, Spell.enchant (pipeline v5)
+src/engine/abilities/scripted.ts     scriptedCast: a DUMMY / periodic-dummy ability evaluated with its linked spell (heal or damage)
+src/engine/abilities/imbues.ts       imbueOf, imbueStatEffects, procChance: shaman weapon imbues from SpellItemEnchantment + links
+src/engine/abilities/heal.ts         Prayer of Mending (DUMMY heal x charges), Lay on Hands (effect 67)
+src/engine/rotation/relevance.ts     talentRelevance, NO_EFFECT_AURAS/OPS, SCRIPTED_NO_EFFECT: "noEffect" / "manaOnly" notes
+src/engine/talents/special/handlers.ts   Maelstrom Weapon, Stormstrike (debuff), Elemental Devastation (30 handlers)
+src/state/{charCode,character}.ts    URL tag 10 (Prayer of Mending heals per cast)
+src/audit/talentAudit.ts             auditClass, auditMarkdown (pure, uses derive and the simulator)
+src/audit/talents.audit.ts           runner test (only with TALENT_AUDIT=1, see vite.config.ts); tools/audit/talents.mjs = npm run audit:talents
+```
+
+`Spell.links?: number[]` (description references followed by the pipeline) and `Spell.enchant?: { id, spells: { type, spell, points }[] }`
+(effect 360's SpellItemEnchantment: type 1 on hit, 3 while enchanted) are optional fields of every `spells/<class>.json` record.
+`DamageContext.healer` (role "healer") decides whether Holy Shock / Penance heal. A weapon imbue entry (`buff: true`) is applied before the
+fight and never cast (analytical: skipped "weapon imbue: applied before the fight"; simulator: `SimEntry.skip`). Import direction unchanged;
+`src/audit` imports `state` and `engine` (test-only code paths, not imported by the app).

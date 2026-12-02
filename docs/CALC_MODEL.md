@@ -356,3 +356,59 @@ Unlimited mana, 300 bonus healing, all talents of the healing spec, 200 iteratio
 | Restoration druid | 815.3 | 803.4 | -1.5% | 6.4% | 89.4 |
 
 The test (`S-H`, `src/engine/sim/sim.test.ts`) requires |difference| < 3%. The raw (before overheal) HPS is the effective HPS / 0.8.
+
+## 10. Scripted spells, imbues and the talent audit (Phase 9)
+
+### 10.1 Scripted spells (`scriptedCast`, pipeline v5 `Spell.links`)
+The pipeline records, for every class ability whose effects are DUMMY (3, or 6 + aura 4), a periodic dummy (aura 226) or a weapon
+imbue (effect 360), the spell ids its tooltip names (`$25903s1`, `$402261d`); other abilities keep only references to a spell of the
+same name (or a name that starts with it). The evaluator replaces such an ability's effects by its linked spell's:
+```
+mode   = healing rotation (role "healer") ? (heal link ?? damage link) : (damage link ?? heal link)   (link = first linked spell with effect 10 / 2)
+spell' = ability with { school, family, attributes, effects (effect 2 or 10 only) } of the link; cost, cast time, cooldown, rank stay the ability's
+ticks  = own aura 226 (Blizzard): floor(duration / period); else the first linked aura-23 spell with a duration (Penance 402261):
+         floor(duration / period) + (Attributes_5 & 0x200 START_PERIODIC_AT_APPLY ? 1 : 0) = 2 + 1 = 3; else 1
+parts  = the link's damage or heal parts, count x ticks (channel: spread over the channel)
+```
+Prayer of Mending: effect 0 (DUMMY) base + 0.429 x bonus healing per heal, `min(charges = effect 1 base, setting)` heals per cast, all
+at the cast [VERIFY Q91]. Lay on Hands (effect 67): heals maximum health, no crit, no modifiers; kind `burst` (simulation only) [VERIFY Q92].
+
+### 10.2 Shaman weapon imbues (`imbues.ts`)
+```
+imbue    = the first self-buff with effect 360 (an imbue entry of the rotation replaces the self-buff imbue; never cast)
+Windfury = proc aura (enchant equip spell 439431): chance p = proc.chance (20), icd c = categoryRecoveryMs (1.5 s),
+           on landed main-hand auto attacks + melee specials (ProcTypeMask 0x14); link 16361: AP = effect 0 with talent mods (op 3),
+           attacks = effect 19 (2). Analytical: procs/s = r p / (1 + r p c), r = landed attempts/s; DPS = procs x attacks x expected
+           white hit with +AP. Simulator: roll per eligible hit when t >= ready, ready = t + c.
+Rockbiter = equip spell 16313 aura 99 (554 + 16.5/level, 653 at 60) with talent mods: a stat effect (attack power).
+Flametongue = per landed main-hand hit (WF attacks included): Flametongue Attack (10444: 0 + 0.1 fire SP) + proc points/100 x
+           unhasted weapon speed (16344: 2810 at 60 -> 106.78 at 3.8 s), spell hit and crit, Elemental Weapons op 0 [VERIFY Q93].
+Frostbrand = combat spell 16353 (169.2 at 60 + 0.1 SP) at FROSTBRAND_PPM 9 x speed / 60 per landed hit [VERIFY Q93].
+```
+
+### 10.3 Shaman handlers
+Maelstrom Weapon: `LB/min = MH landed hits/min x min(1, speed x PPM(v1) / 60) / stacks(v2)`, extra DPS = LB/min x expected Lightning
+Bolt x (1 + Stormstrike boost) / 60 (free and instant at 5 x 20%; GCD ignored, melee keeps swinging). Stormstrike debuff:
+`share = min(1, SS landed/min x (1 - e^(-eligible x 12/60)) / eligible)`, eligible = LB/CL/ES casts/min + Maelstrom bolts; +20% x share
+on Lightning Bolt, Chain Lightning, Earth Shock. Elemental Devastation: `+9% x (1 - e^(-direct spell crits/min x 10/60))` melee crit
+(new `RotationEffect.meleeCritPct`, white and special melee). All three are expected values in both engines.
+
+### 10.4 "No DPS effect" notes (`talentRelevance`)
+A talent's effects are classified from the data: spell modifiers whose op never changes damage (threat, range, radius, pushback,
+charges, proc chance), auras that never do (threat, dodge, parry, armor, damage taken, health ...), cost modifiers and regeneration
+auras (mana only), and spell modifiers that match no spell the rotation casts ("affects X, not in the rotation"); a few DUMMY
+talents have a manual reason (`SCRIPTED_NO_EFFECT`). Burst talents of the rotation are "simulation only".
+
+### 10.5 Cross-check (Phase 9, no buffs, 300 bonus healing / spell power where noted)
+
+| Rotation | Analytical | Simulated | Difference |
+|---|---|---|---|
+| Enhancement 18/18 talents, Arcanite Reaper (without the burst) | 190.2 DPS | 188.7 | -0.8% |
+| Enhancement default (Rage of the Farseer burst) | 190.2 | 191.4 | +0.6% |
+| Elemental default, +300 spell power | 371.2 | 357.4 | -3.7% (Earth Shock / Chain Lightning drift behind Lightning Bolt) |
+| Holy Shock + Flash of Light, Holy paladin talents | 266.5 HPS | 266.6 | 0.0% |
+| Penance + Flash Heal, Discipline talents | 548.1 | 542.7 | -1.0% |
+| Prayer of Mending + Flash Heal, Holy talents | 1025.1 | 1025.8 | +0.1% |
+| Holy priest default (Prayer of Mending, Renew, Greater Heal) | 955.8 | 915.0 | -4.3% (cooldowns drift behind 2.5 s Greater Heals) |
+| Discipline default | 571.3 | 566.5 | -0.8% |
+| Holy paladin default | 737.3 | 715.3 | -3.0% |
