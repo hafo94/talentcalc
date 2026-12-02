@@ -1,4 +1,5 @@
 import type { TargetPresetId } from "@/data/types";
+import { DEFAULT_HEAL_SETTINGS } from "@/engine/abilities/types";
 import { NO_PET, type PetChoice } from "@/engine/pets/types";
 import { CONDITION_TYPES } from "@/engine/rotation/conditions";
 
@@ -29,6 +30,9 @@ export const BONUS_KEYS = [
   "spellCrit",
   "haste",
   "weaponSkill",
+  "healing", // Phase 8
+  "mp5", // Phase 8
+  "armor", // Phase 8
 ] as const;
 export type BonusKey = (typeof BONUS_KEYS)[number];
 /** Percent fields keep two decimals in the URL (value x 100). */
@@ -73,6 +77,13 @@ export interface SimCode {
   seed: number;
   unlimitedMana: boolean;
 }
+/** Phase 8: healing and leveling settings (tag 9), omitted when they are the defaults. */
+export interface HealCode {
+  overhealPct: number; // 0..90
+  targets: number; // 1..5
+  selfHeal: boolean; // leveling: self-heal between pulls
+}
+export const DEFAULT_HEAL_CODE: HealCode = { ...DEFAULT_HEAL_SETTINGS, selfHeal: false };
 export interface CharacterCode {
   raceId: number | null; // null = the class's default race
   weapons: { mainHand: number; offHand: number; ranged: number; ammo: number }; // item ids, 0 = empty
@@ -82,6 +93,7 @@ export interface CharacterCode {
   rotation?: RotationCode; // Phase 5; absent = default rotation (spec with the most points)
   sim?: SimCode; // Phase 5; absent = DEFAULT_SIM_CODE
   pet?: PetChoice; // Phase 6; absent = NO_PET (no pet, scaling on)
+  heal?: HealCode; // Phase 8; absent = DEFAULT_HEAL_CODE
 }
 
 export const TAG = {
@@ -93,6 +105,7 @@ export const TAG = {
   rotation: 6,
   sim: 7,
   pet: 8,
+  heal: 9, // Phase 8
 } as const;
 export const DEFAULT_SIM_CODE: SimCode = { fightSec: 180, iterations: 1000, seed: 1, unlimitedMana: true };
 /** Entry head bits above the kind (kind < 16). */
@@ -189,6 +202,9 @@ export function encodeCharacterBytes(c: CharacterCode): number[] {
   const p = c.pet;
   if (p && (p.family !== NO_PET.family || p.sacrifice !== NO_PET.sacrifice || p.scaling !== NO_PET.scaling))
     record(TAG.pet, [p.family, p.sacrifice, p.scaling ? 0 : 1].flatMap(varint));
+  const h = c.heal;
+  if (h && JSON.stringify(h) !== JSON.stringify(DEFAULT_HEAL_CODE))
+    record(TAG.heal, [h.overhealPct, h.targets, h.selfHeal ? 1 : 0].flatMap(varint));
   return out;
 }
 
@@ -330,6 +346,10 @@ export function decodeCharacterBytes(bytes: Uint8Array): CharacterCode | null {
       case TAG.pet:
         if (v.length !== 3 || v[2]! > 1) return null;
         c.pet = { family: v[0]!, sacrifice: v[1]!, scaling: v[2] === 0 };
+        break;
+      case TAG.heal:
+        if (v.length !== 3 || v[2]! > 1) return null;
+        c.heal = { overhealPct: v[0]!, targets: v[1]!, selfHeal: v[2] === 1 };
         break;
       default:
         break; // unknown tag from a newer version: ignore

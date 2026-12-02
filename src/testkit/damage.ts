@@ -2,6 +2,7 @@
 import rotationsJson from "@manual/rotations.json";
 import type { ClassSpellFile, ClassToken, RotationEntry, RotationsFile, TargetPresetId } from "@/data/types";
 import { classesFile } from "@/data";
+import type { HealSettings } from "@/engine/abilities";
 import { evaluatePet } from "@/engine/pets";
 import { evaluateDamage, pickRotation, prepareDamage } from "@/engine/rotation";
 import { EMPTY_BONUS, evaluateTarget, presetTarget } from "@/engine/stats";
@@ -23,6 +24,7 @@ export interface DamageScenario extends Scenario {
   rotation?: string; // rotation id; default: pickRotation by spent points
   entries?: RotationEntry[]; // Phase 5: replaces the rotation's entries
   pet?: PetScenario; // Phase 6
+  heal?: HealSettings; // Phase 8: default DEFAULT_HEAL_SETTINGS
 }
 
 /** Full damage evaluation of a scenario against one target preset (default boss). */
@@ -76,6 +78,7 @@ export function runDamage(s: DamageScenario, preset: TargetPresetId = s.target ?
     spellMods: p.assembled.mapping.spellMods,
     selfBuffs: p.selfBuffs,
     handlers: p.handlers,
+    heal: s.heal,
   });
   const ability = (key: string) => {
     const a =

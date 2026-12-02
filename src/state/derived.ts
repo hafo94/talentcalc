@@ -8,6 +8,8 @@ import {
   targetsFile,
 } from "@/data";
 import type { ClassSpellFile, MagicSchool, PetFile, SpecRotation, TargetPresetId } from "@/data/types";
+import { DEFAULT_HEAL_SETTINGS, evaluateAbility, type AbilityResult } from "@/engine/abilities";
+import { levelingEstimate, type LevelingResult } from "@/engine/leveling";
 import { PET_TALENT_IDS, evaluatePet, resolvePet, type PetDamage, type ResolvedPet } from "@/engine/pets";
 import { pointsBySpec, type ClassTree, type Ranks } from "@/engine/talents";
 import { SPECIAL_HANDLERS, type ActiveHandler } from "@/engine/talents/special";
@@ -48,6 +50,16 @@ export interface DamageView {
   petNotes: string[]; // parts of the pet choice that do nothing (resolvePet)
   notes: string[]; // Phase 7: rotation notes, plus noPetNotes while no pet or sacrifice is chosen
 }
+/** Phase 8: the leveling panel (same-level mob, the leveling rotation, optional self-heal). */
+export interface LevelingView {
+  rotationLabel: string;
+  solo: boolean; // a healing rotation: the spec's solo (damage) entries are used
+  mob: { level: number; health: number; autoAttackDps: number };
+  dps: number; // owner + pet vs the same-level mob
+  selfHealName: string | null; // the class's self-heal, when learned
+  useSelfHeal: boolean;
+  result: LevelingResult | null; // null without damage
+}
 export type Derived =
   | {
       ok: true;
@@ -58,6 +70,7 @@ export type Derived =
       notModeled: NotModeled[]; // mapping.notModeled minus what the damage engine models (section 8.4)
       damage: DamageView | null;
       weaponsLoading: boolean;
+      leveling: LevelingView | null; // Phase 8 (null with `reference: false` or while spells load)
     }
   | { ok: false; reason: "noClass" | "level" };
 
@@ -72,7 +85,7 @@ export type CharInput = Pick<
   CharacterState,
   "raceId" | "weaponIds" | "bonus" | "buffIds" | "target" | "custom" | "weapons"
 > &
-  Partial<Pick<CharacterState, "pet">>;
+  Partial<Pick<CharacterState, "pet" | "heal" | "selfHeal">>;
 
 /** Phase 5: the inputs derive and simInputFor share (weapons, talents, assemble arguments, rotation, custom target). */
 function inputsOf(calc: CalcInput & { tree: ClassTree }, ch: CharInput, custom: SpecRotation | null) {
@@ -202,8 +215,10 @@ export function derive(
           spellMods: a.mapping.spellMods,
           selfBuffs: prepared.selfBuffs,
           handlers: prepared.handlers,
+          heal,
         })
       : null;
+  const heal = ch.heal ?? DEFAULT_HEAL_SETTINGS;
   const view = at(ch.target);
   const result = damageAt(view);
   const petResult = result ? petAt(targetOf(ch.target)) : null;
@@ -232,6 +247,76 @@ export function derive(
           ],
         }
       : null;
+  // Phase 8: leveling vs a same-level mob with the damage rotation (a healing rotation uses its spec's solo entries)
+  let leveling: LevelingView | null = null;
+  if (prepared && opts.reference !== false) {
+    const solo = rotation.role === "healer";
+    const base = rotationsFile.rotations.find((r) => r.class === tree.token && r.spec === rotation.spec);
+    const levelRot = solo ? { ...rotation, entries: base?.solo ?? [] } : rotation;
+    const sameView = at("same");
+    const lr = evaluateDamage({
+      level: calc.level,
+      stats,
+      view: sameView,
+      book: prepared.book,
+      weapons: a.input.weapons,
+      rotation: levelRot,
+      talents,
+      classTalents,
+      spellMods: a.mapping.spellMods,
+      selfBuffs: prepared.selfBuffs,
+      handlers: prepared.handlers,
+      heal: { ...heal, overhealPct: 0, targets: 1 },
+    });
+    const lpet = petAt(targetOf("same"));
+    const dps = lr.rotation.dps + (lpet?.rotation.dps ?? 0);
+    const heals = (base?.selfHeal ?? [])
+      .map((name) => evaluateAbility({ ability: name, kind: "filler" }, lr.ctx))
+      .filter((x): x is AbilityResult => x.available && x.expectedHeal > 0);
+    const sh = heals[0] ?? null;
+    const row = targetsFile.levels.find((l) => l.level === calc.level);
+    const r = stats.manaRegen;
+    const m = lr.rotation.mana;
+    const mob = row ? { level: row.level, health: row.health, autoAttackDps: row.autoAttackDps } : null;
+    leveling = mob
+      ? {
+          rotationLabel: solo ? levelRot.entries.map((e) => e.ability).join(", ") : levelRot.label,
+          solo,
+          mob,
+          dps,
+          selfHealName: sh?.key ?? null,
+          useSelfHeal: ch.selfHeal === true && sh !== null,
+          result: levelingEstimate({
+            level: calc.level,
+            mob,
+            armorFormula: targetsFile.armorFormula,
+            dps,
+            power: lr.rotation.power,
+            mana:
+              stats.mana && r
+                ? {
+                    max: stats.mana.value,
+                    spent: m ? m.spent - m.returned : 0,
+                    regenCasting:
+                      r.mp5.value / 5 + (r.spirit.value * Math.min(100, r.whileCasting.value)) / 100,
+                    regenIdle: r.mp5.value / 5 + r.spirit.value,
+                  }
+                : null,
+            armor: stats.armor.value,
+            maxHealth: stats.health.value,
+            selfHeal:
+              ch.selfHeal === true && sh
+                ? {
+                    name: sh.key,
+                    perCast: sh.expectedHeal,
+                    cost: sh.cost,
+                    castSec: Math.max(sh.castTime, sh.gcd),
+                  }
+                : null,
+          }),
+        }
+      : null;
+  }
   return {
     ok: true,
     stats,
@@ -241,6 +326,7 @@ export function derive(
     notModeled: notModeled(a.mapping, tree, damage),
     damage,
     weaponsLoading: ch.weapons === null,
+    leveling,
   };
 }
 
@@ -262,6 +348,7 @@ export function simInputFor(calc: CalcInput, ch: CharInput, custom: SpecRotation
       target: presetTarget(targetsFile, ch.target, calc.level, debuffs, x.customTarget),
       armorFormula: targetsFile.armorFormula,
       pet: x.pet?.pet ?? null,
+      heal: ch.heal ?? DEFAULT_HEAL_SETTINGS,
     };
   } catch (e) {
     if (e instanceof UnsupportedLevelError) return null;

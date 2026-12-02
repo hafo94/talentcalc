@@ -3,7 +3,13 @@ import { buffsFile, getClassInfo, loadWeapons, petsManual } from "@/data";
 import type { ClassToken, MagicSchool, PetFile, TargetPresetId, WeaponsFile } from "@/data/types";
 import { NO_PET, defaultPet, type PetChoice } from "@/engine/pets";
 import { EMPTY_BONUS, ammoFor, weaponsForSlot, type BonusStats } from "@/engine/stats";
-import { BONUS_SCALE, type CharacterCode, type CustomTarget } from "./charCode";
+import {
+  BONUS_SCALE,
+  DEFAULT_HEAL_CODE,
+  type CharacterCode,
+  type CustomTarget,
+  type HealCode,
+} from "./charCode";
 
 export type WeaponSlotKey = "mainHand" | "offHand" | "ranged" | "ammo";
 export interface WeaponIds {
@@ -38,8 +44,22 @@ export const BONUS_LIMITS: Record<keyof BonusStats, [number, number]> = {
   spellCrit: [0, 100],
   haste: [0, 100],
   weaponSkill: [0, 100],
+  healing: [0, 3000],
+  mp5: [0, 500],
+  armor: [0, 20000],
 };
 export const CUSTOM_LIMITS = { level: [1, 63], armor: [0, 20000], resist: [0, 1000] } as const;
+/** Phase 8: Healing panel limits (also applied to URL values). */
+export const HEAL_LIMITS = { overhealPct: [0, 90], targets: [1, 5] } as const;
+export function clampHeal(h: HealCode): HealCode {
+  const c = (v: number, [lo, hi]: readonly [number, number]) =>
+    Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo;
+  return {
+    overhealPct: c(h.overhealPct, HEAL_LIMITS.overhealPct),
+    targets: c(h.targets, HEAL_LIMITS.targets),
+    selfHeal: h.selfHeal,
+  };
+}
 
 export function clampBonus(key: keyof BonusStats, v: number): number {
   if (!Number.isFinite(v)) return 0;
@@ -57,7 +77,10 @@ export interface CharacterState {
   custom: CustomTarget;
   weapons: WeaponsFile | null; // lazy weapons.json
   pet: PetChoice; // Phase 6: active pet, sacrificed demon, owner scaling (URL tag 8)
+  heal: { overhealPct: number; targets: number }; // Phase 8: Healing panel (URL tag 9)
+  selfHeal: boolean; // Phase 8: leveling panel "self-heal between pulls" (URL tag 9)
   setRace(id: number): void;
+  setHeal(patch: Partial<HealCode>): void; // Phase 8
   setPet(patch: Partial<PetChoice>): void;
   /** Phase 6: the pet of a link, checked against pets/<class>.json (false if something was dropped). */
   applyPet(code: PetChoice | undefined, file: PetFile | null): boolean;
@@ -152,7 +175,7 @@ export function petFromCode(
 
 export type CharacterValues = Pick<
   CharacterState,
-  "raceId" | "bonus" | "buffIds" | "weaponIds" | "target" | "custom"
+  "raceId" | "bonus" | "buffIds" | "weaponIds" | "target" | "custom" | "heal" | "selfHeal"
 >;
 /**
  * Phase 7: the character of a link (pure; applyCode and the compare view use it). Weapons are checked only when
@@ -184,7 +207,22 @@ export function characterFromCode(
         resist: c.resist.map((r) => Math.min(1000, r)) as CustomTarget["resist"],
       }
     : DEFAULT_CUSTOM;
-  return { value: { raceId, bonus, buffIds, weaponIds, target: code.target.preset, custom }, ok };
+  const h = clampHeal(code.heal ?? DEFAULT_HEAL_CODE);
+  if (code.heal && JSON.stringify(h) !== JSON.stringify(code.heal)) ok = false;
+  const heal = { overhealPct: h.overhealPct, targets: h.targets };
+  return {
+    value: {
+      raceId,
+      bonus,
+      buffIds,
+      weaponIds,
+      target: code.target.preset,
+      custom,
+      heal,
+      selfHeal: h.selfHeal,
+    },
+    ok,
+  };
 }
 
 export const useCharacter = create<CharacterState>()((set, get) => ({
@@ -196,8 +234,14 @@ export const useCharacter = create<CharacterState>()((set, get) => ({
   custom: DEFAULT_CUSTOM,
   weapons: null,
   pet: NO_PET,
+  heal: { overhealPct: DEFAULT_HEAL_CODE.overhealPct, targets: DEFAULT_HEAL_CODE.targets },
+  selfHeal: false,
   setRace(id) {
     set({ raceId: id });
+  },
+  setHeal(patch) {
+    const h = clampHeal({ ...get().heal, selfHeal: get().selfHeal, ...patch });
+    set({ heal: { overhealPct: h.overhealPct, targets: h.targets }, selfHeal: h.selfHeal });
   },
   setPet(patch) {
     set({ pet: { ...get().pet, ...patch } });
@@ -272,6 +316,11 @@ export const useCharacter = create<CharacterState>()((set, get) => ({
       s.pet.sacrifice !== NO_PET.sacrifice ||
       s.pet.scaling !== NO_PET.scaling
         ? { pet: s.pet }
+        : {}),
+      ...(s.heal.overhealPct !== DEFAULT_HEAL_CODE.overhealPct ||
+      s.heal.targets !== DEFAULT_HEAL_CODE.targets ||
+      s.selfHeal !== DEFAULT_HEAL_CODE.selfHeal
+        ? { heal: { ...s.heal, selfHeal: s.selfHeal } }
         : {}),
     };
   },

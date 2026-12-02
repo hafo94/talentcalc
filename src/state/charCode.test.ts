@@ -71,7 +71,7 @@ describe("character payload", () => {
   });
   it("skips unknown tags, rejects bad ones", () => {
     const known = encodeCharacterBytes(WARRIOR_B);
-    const withUnknown = Uint8Array.from([...known, 9, 2, 1, 2]);
+    const withUnknown = Uint8Array.from([...known, 10, 2, 1, 2]); // Phase 8: tag 9 is the heal record
     expect(decodeCharacterBytes(withUnknown)).toEqual(WARRIOR_B);
     expect(decodeCharacterBytes(Uint8Array.from([2, 1, 5]))).toBeNull(); // weapons need 4 varints
     expect(decodeCharacterBytes(Uint8Array.from([4, 1, 1, 1, 1, 2]))).toBeNull(); // tag order

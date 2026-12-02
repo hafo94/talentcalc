@@ -53,6 +53,7 @@ const SHOW_MIN: Record<ImpactFormat, number> = { int: 0.5, pct: 0.005 };
 
 export interface Snapshot {
   dps: number; // owner + pet vs the selected target
+  hps: number; // Phase 8: effective healing per second of the rotation
   stats: Record<string, number>; // IMPACT_STATS values by id
   rotation: { id: string; label: string }; // the rotation evaluated
 }
@@ -65,6 +66,8 @@ export interface StatDelta {
 export interface Impact {
   dps: number; // variant - current
   pct: number; // dps / current DPS x 100 (0 when the current DPS is 0)
+  hps: number; // Phase 8: variant - current effective HPS
+  hpsPct: number; // hps / current HPS x 100 (0 when the current HPS is 0)
   stats: StatDelta[]; // only visible changes, IMPACT_STATS order
   rotation: string | null; // label of the other rotation when the change switches it (leading spec changed)
 }
@@ -84,7 +87,12 @@ export function snapshot(
   const stats: Record<string, number> = {};
   for (const s of IMPACT_STATS) stats[s.id] = s.get(d.stats, d.view);
   const r = d.damage.rotation;
-  return { dps: d.damage.totalDps, stats, rotation: { id: r.id, label: r.label } };
+  return {
+    dps: d.damage.totalDps,
+    hps: d.damage.result.rotation.effectiveHps,
+    stats,
+    rotation: { id: r.id, label: r.label },
+  };
 }
 
 export function compare(base: Snapshot, other: Snapshot): Impact {
@@ -92,6 +100,8 @@ export function compare(base: Snapshot, other: Snapshot): Impact {
   return {
     dps,
     pct: base.dps > 0 ? (dps / base.dps) * 100 : 0,
+    hps: other.hps - base.hps,
+    hpsPct: base.hps > 0 ? ((other.hps - base.hps) / base.hps) * 100 : 0,
     stats: IMPACT_STATS.flatMap((s) => {
       const delta = (other.stats[s.id] ?? 0) - (base.stats[s.id] ?? 0);
       return Math.abs(delta) >= SHOW_MIN[s.format]

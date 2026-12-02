@@ -36,6 +36,8 @@ describe("performance budget (section 10.4)", () => {
       ["hunter", 1, 3, { ranged: 18713, ammo: 18042 }, 0],
       ["hunter", 0, 3, { ranged: 18713, ammo: 18042 }, 2], // Phase 6: BM with a Cat
       ["warlock", 1, 1, {}, 17], // Phase 6: Demonology with a Succubus
+      ["priest", 1, 1, {}, 0], // Phase 8: Holy healing rotation + leveling view (solo rotation, self-heal)
+      ["druid", 2, 6, {}, 0], // Phase 8: Restoration (Swiftmend evaluates Rejuvenation)
     ];
     for (const [token, spec, raceId, weapons, family] of cases) {
       const calc = {

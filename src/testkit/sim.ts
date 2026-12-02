@@ -54,5 +54,6 @@ export function simInput(s: SimScenario, preset: TargetPresetId = s.target ?? "b
     target: presetTarget(targets, preset, 60, debuffs),
     armorFormula: targets.armorFormula,
     pet: resolved.pet,
+    ...(s.heal ? { heal: s.heal } : {}),
   };
 }
