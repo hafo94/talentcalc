@@ -75,6 +75,7 @@ function Groups({ d }: { d: Ok }) {
         <Row label="Spirit" stat={s.primary.spi} testId="stat-spi" />
         <Row label="Health" stat={s.health} testId="stat-health" />
         <Row label="Mana" stat={s.mana} testId="stat-mana" />
+        <Row label="Armor" stat={s.armor} testId="stat-armor" />
       </Group>
       <Group title="Melee">
         <Row label="Attack power" stat={s.attackPower} testId="stat-ap" />
@@ -107,6 +108,24 @@ function Groups({ d }: { d: Ok }) {
           <Row label="Spell crit" stat={s.crit.spell} format={fmtPct} testId="stat-crit-spell" />
           <Row label="Spell hit" stat={s.hit.spell} format={fmtPct} testId="stat-hit-spell" />
           <Row label="Spell haste" stat={s.haste.spell} format={fmtPct} testId="stat-haste-spell" />
+          <Row label="Bonus healing" stat={s.healingPower} testId="stat-healing" />
+          {s.manaRegen && (
+            <>
+              <Row
+                label="Mana per second (Spirit)"
+                stat={s.manaRegen.spirit}
+                format={fmtDec1}
+                testId="stat-regen-spirit"
+              />
+              <Row label="Mana per 5 s" stat={s.manaRegen.mp5} format={fmtDec1} testId="stat-mp5" />
+              <Row
+                label="Regeneration while casting"
+                stat={s.manaRegen.whileCasting}
+                format={fmtPct}
+                testId="stat-regen-casting"
+              />
+            </>
+          )}
           {MAGIC_SCHOOLS.filter((sc) => s.spellPen[sc].value > 0).map((sc) => (
             <Row
               key={sc}

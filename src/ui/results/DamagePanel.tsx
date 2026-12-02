@@ -5,6 +5,7 @@ import { AbilityCard } from "@/ui/abilities/AbilityCard";
 import abilityStyles from "@/ui/abilities/Abilities.module.css";
 import { fmtDec1, fmtDec2, fmtInt, fmtPct } from "@/ui/stats/format";
 import { useDerived } from "@/ui/stats/useDerived";
+import { manaText } from "./healText";
 import { slug } from "./slug";
 import styles from "./DamagePanel.module.css";
 
@@ -58,6 +59,8 @@ function Resource({ d }: { d: Ok }) {
   let text: string;
   if (r.resource)
     text = `${r.resource.power}: ${fmtInt(r.resource.incomePerMinute)} gained per minute, all spent`;
+  else if (r.mana && r.dps > 0)
+    text = `${manaText(r.mana, "DPS")} · ${fmtDec2(r.mana.dpm)} damage per mana`; // Phase 8 (L7, L31)
   else if (r.manaPerSecond > 0)
     text = `Mana: ${fmtDec1(r.manaPerSecond)} per second${r.oomSeconds ? `, out of mana after ${fmtInt(r.oomSeconds)} s without regeneration` : ""}`;
   else text = "No resource cost";
@@ -151,8 +154,9 @@ export function DamagePanel() {
   const { rotation, result, pet, totalDps, petNotes, notes } = d.damage;
   const r = result.rotation;
   const perMinute = new Map(r.casts.map((c) => [c.key, c.perMinute]));
+  // Phase 8: heal-only spells have their cards in the Healing panel
   const cards: AbilityResult[] = [
-    ...result.abilities.filter((a): a is AbilityResult => a.available),
+    ...result.abilities.filter((a): a is AbilityResult => a.available && (!a.heals || a.expected > 0)),
     ...r.casts.filter((c) => c.entry === null).map((c) => c.ability),
   ];
   return (
@@ -177,6 +181,7 @@ export function DamagePanel() {
       )}
       <p className={styles.line}>
         {TIER_TEXT[rotation.tier]}. Analytical average; procs and uptimes as expected values.
+        {rotation.role === "healer" ? " A healing rotation: see the Healing panel." : ""}
       </p>
       <Resource d={d} />
       <Breakdown d={d} />

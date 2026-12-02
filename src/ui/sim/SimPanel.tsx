@@ -22,12 +22,12 @@ function useSimInput() {
   const ch = useCharacter();
   const custom = useRotation((s) => s.custom);
   const sim = useRotation((s) => s.sim);
-  const { raceId, weaponIds, bonus, buffIds, target, weapons, pet } = ch;
+  const { raceId, weaponIds, bonus, buffIds, target, weapons, pet, heal } = ch;
   const customTarget = ch.custom;
   return useMemo(() => {
     const input = simInputFor(
       { tree, ranks, level, spells, pets },
-      { raceId, weaponIds, bonus, buffIds, target, custom: customTarget, weapons, pet },
+      { raceId, weaponIds, bonus, buffIds, target, custom: customTarget, weapons, pet, heal },
       custom,
     );
     const key = JSON.stringify([
@@ -43,6 +43,7 @@ function useSimInput() {
       custom,
       sim,
       pet,
+      heal,
     ]);
     return { input, key, sim };
   }, [
@@ -58,6 +59,7 @@ function useSimInput() {
     target,
     customTarget,
     weapons,
+    heal,
     pet,
     custom,
     sim,
@@ -103,7 +105,7 @@ function Sources({ r }: { r: SimResult }) {
   const max = Math.max(...r.sources.map((s) => s.share), 1);
   return (
     <table className={styles.table} data-testid="sim-breakdown">
-      <caption>Damage by source (mean per fight)</caption>
+      <caption>Damage and healing by source (mean per fight)</caption>
       <thead>
         <tr>
           <th>Source</th>
@@ -112,6 +114,7 @@ function Sources({ r }: { r: SimResult }) {
           <th>Casts</th>
           <th>Crit</th>
           <th>Avg hit</th>
+          {r.hps.mean > 0 && <th>HPS</th>}
         </tr>
       </thead>
       <tbody>
@@ -143,7 +146,8 @@ function Sources({ r }: { r: SimResult }) {
               </td>
               <td>{s.casts > 0 ? fmtDec1(s.casts) : "–"}</td>
               <td>{landed > 0 ? fmtPct((s.crits / landed) * 100) : "–"}</td>
-              <td>{landed > 0 ? fmtInt(s.damage / landed) : "–"}</td>
+              <td>{landed > 0 ? fmtInt((s.damage + s.healing) / landed) : "–"}</td>
+              {r.hps.mean > 0 && <td>{s.hps > 0 ? fmtDec1(s.hps) : "–"}</td>}
             </tr>
           );
         })}
@@ -255,6 +259,7 @@ export function SimPanel() {
   const running = s.status === "running";
   const r = s.result;
   const analytical = d.ok && d.damage ? d.damage.totalDps : null;
+  const analyticalHps = d.ok && d.damage ? d.damage.result.rotation.effectiveHps : null;
   return (
     <section className={styles.panel} data-testid="sim-panel" aria-labelledby="sim-title">
       <h2 id="sim-title" className={styles.title}>
@@ -306,6 +311,18 @@ export function SimPanel() {
               {fmtDec1(r.dps.max)}
             </span>
           </div>
+          {r.hps.mean > 0 && (
+            <div className={styles.summary}>
+              <span className={styles.dps} data-testid="sim-hps">
+                {fmtDec1(r.hps.mean)}
+              </span>
+              <span className={styles.unit}>HPS ± {fmtDec1(r.hps.stdev)}</span>
+              <span className={styles.meta} data-testid="sim-hps-ci">
+                after overheal · 95% CI {fmtDec1(r.hps.ci95[0])}–{fmtDec1(r.hps.ci95[1])}
+                {analyticalHps !== null && s.key === key ? ` · analytical ${fmtDec1(analyticalHps)}` : ""}
+              </span>
+            </div>
+          )}
           <p className={styles.meta}>
             {r.config.iterations} iterations of {r.config.fightSec} s, seed {r.config.seed} ·{" "}
             {fmtInt(r.elapsedMs)} ms

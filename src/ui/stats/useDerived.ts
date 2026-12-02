@@ -29,11 +29,13 @@ export function useDeriveInputs(): { calc: CalcInput; ch: CharInput; custom: Spe
   const custom = useCharacter((s) => s.custom);
   const weapons = useCharacter((s) => s.weapons);
   const pet = useCharacter((s) => s.pet);
+  const heal = useCharacter((s) => s.heal);
+  const selfHeal = useCharacter((s) => s.selfHeal);
   const rotation = useRotation((s) => s.custom);
   return useMemo(
     () => ({
       calc: { tree, ranks, level, spells, pets },
-      ch: { raceId, weaponIds, bonus, buffIds, target, custom, weapons, pet },
+      ch: { raceId, weaponIds, bonus, buffIds, target, custom, weapons, pet, heal, selfHeal },
       custom: rotation,
       key: [
         tree,
@@ -49,6 +51,8 @@ export function useDeriveInputs(): { calc: CalcInput; ch: CharInput; custom: Spe
         custom,
         weapons,
         pet,
+        heal,
+        selfHeal,
         rotation,
       ],
     }),
@@ -66,6 +70,8 @@ export function useDeriveInputs(): { calc: CalcInput; ch: CharInput; custom: Spe
       custom,
       weapons,
       pet,
+      heal,
+      selfHeal,
       rotation,
     ],
   );

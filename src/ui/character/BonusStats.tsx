@@ -13,6 +13,7 @@ const GROUPS: { title: string; fields: [Key, string][]; spell?: boolean }[] = [
       ["sta", "Stamina"],
       ["int", "Intellect"],
       ["spi", "Spirit"],
+      ["armor", "Armor"],
     ],
   },
   {
@@ -39,6 +40,8 @@ const GROUPS: { title: string; fields: [Key, string][]; spell?: boolean }[] = [
       ["arcaneSpellPower", "Arcane spell power"],
       ["spellHit", "Spell hit %"],
       ["spellCrit", "Spell crit %"],
+      ["healing", "Bonus healing"],
+      ["mp5", "Mana per 5 s"],
     ],
   },
 ];

@@ -3,6 +3,8 @@ import { DATA_BUILD, manifest } from "@/data";
 import { useCalc } from "@/state/store";
 import { CharacterPanel } from "@/ui/character/CharacterPanel";
 import { DamagePanel } from "@/ui/results/DamagePanel";
+import { HealingPanel } from "@/ui/results/HealingPanel";
+import { LevelingPanel } from "@/ui/results/LevelingPanel";
 import { ComparePanel } from "@/ui/results/ComparePanel";
 import { WeightsPanel } from "@/ui/results/WeightsPanel";
 import { OUTDATED_AFTER_DAYS, dataAgeDays } from "@/ui/common/dataAge";
@@ -85,6 +87,12 @@ export function App() {
           <Panel scope="damage" name="the Damage panel">
             <DamagePanel />
           </Panel>
+          <Panel scope="healing" name="the Healing panel">
+            <HealingPanel />
+          </Panel>
+          <Panel scope="leveling" name="the Leveling panel">
+            <LevelingPanel />
+          </Panel>
           <Panel scope="weights" name="the Stat weights panel">
             <WeightsPanel />
           </Panel>
@@ -115,6 +123,12 @@ export function App() {
         <>
           <Panel scope="damage" name="the Damage panel">
             <DamagePanel />
+          </Panel>
+          <Panel scope="healing" name="the Healing panel">
+            <HealingPanel />
+          </Panel>
+          <Panel scope="leveling" name="the Leveling panel">
+            <LevelingPanel />
           </Panel>
           <Panel scope="weights" name="the Stat weights panel">
             <WeightsPanel />

@@ -7,6 +7,7 @@ import { IMPACT_STATS } from "@/state/insight";
 import { useCalc } from "@/state/store";
 import { fmtDec1, fmtDec2, fmtInt, fmtSigned } from "@/ui/stats/format";
 import { useDerived } from "@/ui/stats/useDerived";
+import { levelingRows } from "./healText";
 import styles from "./DamagePanel.module.css";
 
 type Ok = Extract<Derived, { ok: true }>;
@@ -73,6 +74,12 @@ function Table({ a, b, build }: { a: Ok; b: Ok; build: LoadedBuild }) {
     vb: s.get(b.stats, b.view),
   })).filter((x) => Math.abs(x.va) > 1e-9 || Math.abs(x.vb) > 1e-9);
   const changes = talentDiff(build.tree, build.inputs.calc.ranks, calcTree, ranks);
+  // Phase 8: healing and leveling rows (shown when either build heals / has a leveling estimate)
+  const hpsA = a.damage?.result.rotation.effectiveHps ?? 0;
+  const hpsB = b.damage?.result.rotation.effectiveHps ?? 0;
+  const lvA = a.leveling ? new Map(levelingRows(a.leveling).map((x) => [x.id, x])) : null;
+  const lvB = b.leveling ? new Map(levelingRows(b.leveling).map((x) => [x.id, x])) : null;
+  const LEVELING_COMPARE = ["ttk", "mana", "downtime", "kph"];
   return (
     <>
       <table className={styles.table} data-testid="compare-table">
@@ -110,6 +117,31 @@ function Table({ a, b, build }: { a: Ok; b: Ok; build: LoadedBuild }) {
               }}
             />
           )}
+          {(hpsA > 0 || hpsB > 0) && (
+            <Row
+              label="HPS (after overheal)"
+              a={fmtDec1(hpsA)}
+              b={fmtDec1(hpsB)}
+              delta={{ v: hpsB - hpsA, format: "dps" }}
+              testId="compare-hps"
+            />
+          )}
+          {(lvA || lvB) &&
+            LEVELING_COMPARE.map((id) => {
+              const xa = lvA?.get(id);
+              const xb = lvB?.get(id);
+              if (!xa && !xb) return null;
+              return (
+                <Row
+                  key={id}
+                  label={`Leveling: ${(xa ?? xb)!.label.toLowerCase()}`}
+                  a={xa?.value ?? "–"}
+                  b={xb?.value ?? "–"}
+                  delta={xa && xb ? { v: xb.num - xa.num, format: "dps" } : undefined}
+                  testId={`compare-leveling-${id}`}
+                />
+              );
+            })}
           {stats.map(({ s, va, vb }) => (
             <Row
               key={s.id}

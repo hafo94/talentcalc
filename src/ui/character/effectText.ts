@@ -45,6 +45,10 @@ export function effectSummary(e: ManualEffect): string {
       return `${sign(v)}% haste`;
     case "health":
       return `${sign(v)} health`;
+    case "healingPower":
+      return `${sign(v)} healing`;
+    case "mp5":
+      return `${sign(v)} mana per 5 s`;
     case "weaponDamage":
       return `${sign(v)} weapon damage`;
     case "targetArmor":

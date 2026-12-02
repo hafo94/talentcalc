@@ -55,9 +55,62 @@ export function AbilityCard({ a, perMinute }: { a: AbilityResult; perMinute: num
           {a.extras.map((x) => (
             <Row key={x.label} label={x.label} value={`+${fmtDec1(x.value)} per cast`} />
           ))}
-          <Row label="Per cast (expected)" value={fmtDec1(a.expected)} testId={`ability-${id}-expected`} />
-          <Row label="Per second of cast time" value={fmtDec1(a.dpct)} testId={`ability-${id}-dpct`} />
-          <Row label="Hit chance" value={fmtPct(a.hitChance)} testId={`ability-${id}-hitchance`} />
+          {a.healHit > 0 && (
+            <Row
+              label="Heal"
+              value={`${fmtInt(a.healHit)}${a.healRange ? ` (${fmtInt(a.healRange[0])}–${fmtInt(a.healRange[1])})` : ""}`}
+              testId={`ability-${id}-heal`}
+            />
+          )}
+          {a.healHit > 0 && (
+            <Row label="Heal crit" value={fmtInt(a.healCrit)} testId={`ability-${id}-healcrit`} />
+          )}
+          {a.healTick > 0 && (
+            <Row
+              label="Heal tick"
+              value={`${fmtInt(a.healTick)} x ${a.healTicks}`}
+              testId={`ability-${id}-healtick`}
+            />
+          )}
+          {a.absorb > 0 && <Row label="Absorb" value={fmtInt(a.absorb)} testId={`ability-${id}-absorb`} />}
+          {a.healTargets > 1 && <Row label="Targets healed" value={fmtDec1(a.healTargets)} />}
+          {a.healExtras.map((x) => (
+            <Row key={x.label} label={x.label} value={`+${fmtDec1(x.value)} healing per cast`} />
+          ))}
+          {(a.expected > 0 || !a.heals) && (
+            <>
+              <Row
+                label="Per cast (expected)"
+                value={fmtDec1(a.expected)}
+                testId={`ability-${id}-expected`}
+              />
+              <Row label="Per second of cast time" value={fmtDec1(a.dpct)} testId={`ability-${id}-dpct`} />
+            </>
+          )}
+          {a.heals && (
+            <>
+              <Row
+                label="Healing per cast"
+                value={`${fmtDec1(a.effectiveHeal)} (${fmtDec1(a.expectedHeal)} before overheal)`}
+                testId={`ability-${id}-healing`}
+              />
+              <Row
+                label="Healing per second of cast time"
+                value={fmtDec1(a.hpct)}
+                testId={`ability-${id}-hpct`}
+              />
+            </>
+          )}
+          {a.dpm !== null && a.expected > 0 && (
+            <Row label="Damage per mana" value={fmtDec2(a.dpm)} testId={`ability-${id}-dpm`} />
+          )}
+          {a.hpm !== null && (
+            <Row label="Healing per mana" value={fmtDec2(a.hpm)} testId={`ability-${id}-hpm`} />
+          )}
+          {a.manaReturn > 0 && <Row label="Mana returned" value={`${fmtDec1(a.manaReturn)} per cast`} />}
+          {!a.heals && (
+            <Row label="Hit chance" value={fmtPct(a.hitChance)} testId={`ability-${id}-hitchance`} />
+          )}
           <Row label="Crit chance" value={fmtPct(a.critChance)} testId={`ability-${id}-critchance`} />
           <Row label="Time" value={timing} />
           {a.cooldown > 0 && <Row label="Cooldown" value={`${fmtDec1(a.cooldown)} s`} />}

@@ -33,6 +33,12 @@ function ImpactLine({ label, x, testId }: { label: string; x: Impact; testId: st
       <span className={tone}>
         {fmtSigned(x.dps, fmtDec1)} DPS ({pctText(x.pct)})
       </span>
+      {Math.abs(x.hps) >= 0.05 && (
+        <span className={x.hps > 0 ? styles.green : styles.red} data-testid={`${testId}-hps`}>
+          {" "}
+          · {fmtSigned(x.hps, fmtDec1)} HPS ({pctText(x.hpsPct)})
+        </span>
+      )}
       {x.stats.length > 0 && (
         <div className={styles.grey}>
           {x.stats
