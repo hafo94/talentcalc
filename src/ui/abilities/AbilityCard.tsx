@@ -91,9 +91,10 @@ export function AbilityCard({ a, perMinute }: { a: AbilityResult; perMinute: num
             <>
               <Row
                 label="Healing per cast"
-                value={`${fmtDec1(a.effectiveHeal)} (${fmtDec1(a.expectedHeal)} before overheal)`}
+                value={fmtDec1(a.effectiveHeal)}
                 testId={`ability-${id}-healing`}
               />
+              <Row label="Before overheal" value={fmtDec1(a.expectedHeal)} />
               <Row
                 label="Healing per second of cast time"
                 value={fmtDec1(a.hpct)}

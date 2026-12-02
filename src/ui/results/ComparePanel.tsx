@@ -44,10 +44,12 @@ function Row(props: {
   a: string;
   b: string;
   delta?: { v: number; format: "int" | "pct" | "dps" };
+  lowerBetter?: boolean; // a drop is an improvement (time to kill, mana per kill, downtime)
   testId?: string;
 }) {
-  const { label, a, b, delta, testId } = props;
-  const tone = !delta || Math.abs(delta.v) < 1e-9 ? undefined : delta.v > 0 ? "var(--green)" : "var(--red)";
+  const { label, a, b, delta, testId, lowerBetter } = props;
+  const good = delta ? (lowerBetter ? delta.v < 0 : delta.v > 0) : false;
+  const tone = !delta || Math.abs(delta.v) < 1e-9 ? undefined : good ? "var(--green)" : "var(--red)";
   return (
     <tr data-testid={testId}>
       <th scope="row">{label}</th>
@@ -138,6 +140,7 @@ function Table({ a, b, build }: { a: Ok; b: Ok; build: LoadedBuild }) {
                   a={xa?.value ?? "–"}
                   b={xb?.value ?? "–"}
                   delta={xa && xb ? { v: xb.num - xa.num, format: "dps" } : undefined}
+                  lowerBetter={id === "ttk" || id === "mana" || id === "downtime"}
                   testId={`compare-leveling-${id}`}
                 />
               );
