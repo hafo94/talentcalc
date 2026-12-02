@@ -17,7 +17,7 @@ interface Props {
   onSelect(id: number): void;
 }
 
-const qualityColor = (q: number) => `var(--q${Math.min(6, Math.max(0, q))})`;
+const qualityColor = (q: number) => `var(--q${Math.min(6, Math.max(0, q))}-text)`;
 
 export function WeaponCard({
   w,

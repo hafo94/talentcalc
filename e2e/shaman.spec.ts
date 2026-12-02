@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoSeriousA11yIssues } from "./a11y";
 import { blockRemoteImages, node, watchErrors } from "./helpers";
 
 // Phase 9: Enhancement 36/0/0 (Elemental Weapons 3/3, Maelstrom Weapon 5/5, Stormstrike, Rage of the Farseer ...),
@@ -36,6 +37,7 @@ test("Enhancement: the audited talents add DPS; burst, mana-only and defensive t
   await expect(page.getByTestId("not-modeled")).toContainText(
     "affects Lightning Shield, not in the rotation",
   );
+  await expectNoSeriousA11yIssues(page, "Enhancement shaman");
   w.check();
 });
 

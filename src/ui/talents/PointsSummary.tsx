@@ -9,6 +9,7 @@ import {
 } from "@/engine/talents";
 import { classesFile } from "@/data";
 import { pointsContext, useCalc } from "@/state/store";
+import { readableOnDark } from "./classColor";
 import styles from "./PointsSummary.module.css";
 
 const LEVELS = Array.from({ length: MAX_LEVEL - MIN_LEVEL + 1 }, (_, i) => MAX_LEVEL - i);
@@ -72,7 +73,7 @@ export function PointsSummary() {
 
   return (
     <div className={styles.bar}>
-      <span className={styles.className} style={{ color: tree.info.color }}>
+      <span className={styles.className} style={{ color: readableOnDark(tree.info.color) }}>
         {tree.info.name}
       </span>
       <span className={styles.item} data-testid="points-by-spec" title="Points per tree">

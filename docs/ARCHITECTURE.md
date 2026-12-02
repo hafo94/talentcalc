@@ -272,3 +272,7 @@ src/audit/talents.audit.ts           runner test (only with TALENT_AUDIT=1, see 
 `DamageContext.healer` (role "healer") decides whether Holy Shock / Penance heal. A weapon imbue entry (`buff: true`) is applied before the
 fight and never cast (analytical: skipped "weapon imbue: applied before the fight"; simulator: `SimEntry.skip`). Import direction unchanged;
 `src/audit` imports `state` and `engine` (test-only code paths, not imported by the app).
+
+Text colors (Phase 9): a class color is a tint for borders and icons; as text it goes through `readableOnDark` (`src/ui/talents/classColor.ts`,
+lightens until 4.5:1 on the lightest panel, unit-tested for every class). Item quality text uses `--qN-text` (tokens.css); `--q3`/`--q4` alone
+are below AA on the dark panels. `e2e/shaman.spec.ts` runs the axe check with a Shaman selected.

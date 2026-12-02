@@ -20,6 +20,15 @@
   --q4: #a335ee;
   --q5: #ff8000;
   --q6: #e6cc80;
+  /* Text variants of the quality colors on the dark panels (WCAG AA, >= 4.5:1 on --panel and --field-bg).
+     --q3 and --q4 are only 3.5:1 there; use --qN-text for text, --qN for borders and icons. */
+  --q0-text: var(--q0);
+  --q1-text: var(--q1);
+  --q2-text: var(--q2);
+  --q3-text: #3d9eff;
+  --q4-text: #b66cf5;
+  --q5-text: var(--q5);
+  --q6-text: var(--q6);
   --warn: #ff9933;
   --field-bg: #1d1b16;
   --font-serif: "Friz Quadrata TT", "Friz Quadrata Std", Georgia, "Times New Roman", serif;

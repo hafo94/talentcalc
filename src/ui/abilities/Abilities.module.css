@@ -60,7 +60,7 @@
 .buff,
 .debuff,
 .racial {
-  color: var(--q3);
+  color: var(--q3-text);
 }
 
 .gear,
