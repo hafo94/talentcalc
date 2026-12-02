@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DATA_BUILD, manifest } from "@/data";
 import { useCalc } from "@/state/store";
 import { CharacterPanel } from "@/ui/character/CharacterPanel";
@@ -6,6 +6,9 @@ import { DamagePanel } from "@/ui/results/DamagePanel";
 import { ComparePanel } from "@/ui/results/ComparePanel";
 import { WeightsPanel } from "@/ui/results/WeightsPanel";
 import { OUTDATED_AFTER_DAYS, dataAgeDays } from "@/ui/common/dataAge";
+import { BetaNotice } from "@/ui/feedback/BetaNotice";
+import { ErrorBoundary } from "@/ui/feedback/ErrorBoundary";
+import { ReportLink } from "@/ui/feedback/ReportLink";
 import { useMediaQuery } from "@/ui/common/useMediaQuery";
 import { RotationEditor } from "@/ui/rotation/RotationEditor";
 import { SimPanel } from "@/ui/sim/SimPanel";
@@ -13,6 +16,15 @@ import { StatsPanel } from "@/ui/stats/StatsPanel";
 import { ClassPicker } from "@/ui/talents/ClassPicker";
 import { TalentCalculator } from "@/ui/talents/TalentCalculator";
 import styles from "./App.module.css";
+
+/** One error boundary per major panel: a crash in one panel leaves the rest of the page working. */
+function Panel({ scope, name, children }: { scope: string; name: string; children: ReactNode }) {
+  return (
+    <ErrorBoundary scope={scope} name={name}>
+      {children}
+    </ErrorBoundary>
+  );
+}
 
 type Section = "Talents" | "Gear" | "Stats" | "Damage" | "Sim";
 const SECTIONS: Section[] = ["Talents", "Gear", "Stats", "Damage", "Sim"];
@@ -29,6 +41,7 @@ export function App() {
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>WoW Forever Talent Calculator</h1>
+      <BetaNotice />
       <ClassPicker />
       {notice && (
         <div className={styles.notice} role="status" data-testid="notice">
@@ -54,35 +67,71 @@ export function App() {
           ))}
         </div>
       )}
-      {(desktop || !classToken || section === "Talents") && <TalentCalculator />}
+      {(desktop || !classToken || section === "Talents") && (
+        <Panel scope="talents" name="the talent trees">
+          <TalentCalculator />
+        </Panel>
+      )}
       {classToken && status === "ready" && desktop && (
         <>
           <div className={styles.panels}>
-            <CharacterPanel />
-            <StatsPanel />
+            <Panel scope="character" name="the Character panel">
+              <CharacterPanel />
+            </Panel>
+            <Panel scope="stats" name="the Stats panel">
+              <StatsPanel />
+            </Panel>
           </div>
-          <DamagePanel />
-          <WeightsPanel />
-          <ComparePanel />
+          <Panel scope="damage" name="the Damage panel">
+            <DamagePanel />
+          </Panel>
+          <Panel scope="weights" name="the Stat weights panel">
+            <WeightsPanel />
+          </Panel>
+          <Panel scope="compare" name="the Compare panel">
+            <ComparePanel />
+          </Panel>
           <div className={styles.panels}>
-            <RotationEditor />
-            <SimPanel />
+            <Panel scope="rotation" name="the Rotation editor">
+              <RotationEditor />
+            </Panel>
+            <Panel scope="sim" name="the Simulator">
+              <SimPanel />
+            </Panel>
           </div>
         </>
       )}
-      {classToken && status === "ready" && !desktop && section === "Gear" && <CharacterPanel />}
-      {classToken && status === "ready" && !desktop && section === "Stats" && <StatsPanel />}
+      {classToken && status === "ready" && !desktop && section === "Gear" && (
+        <Panel scope="character" name="the Character panel">
+          <CharacterPanel />
+        </Panel>
+      )}
+      {classToken && status === "ready" && !desktop && section === "Stats" && (
+        <Panel scope="stats" name="the Stats panel">
+          <StatsPanel />
+        </Panel>
+      )}
       {classToken && status === "ready" && !desktop && section === "Damage" && (
         <>
-          <DamagePanel />
-          <WeightsPanel />
-          <ComparePanel />
+          <Panel scope="damage" name="the Damage panel">
+            <DamagePanel />
+          </Panel>
+          <Panel scope="weights" name="the Stat weights panel">
+            <WeightsPanel />
+          </Panel>
+          <Panel scope="compare" name="the Compare panel">
+            <ComparePanel />
+          </Panel>
         </>
       )}
       {classToken && status === "ready" && !desktop && section === "Sim" && (
         <>
-          <RotationEditor />
-          <SimPanel />
+          <Panel scope="rotation" name="the Rotation editor">
+            <RotationEditor />
+          </Panel>
+          <Panel scope="sim" name="the Simulator">
+            <SimPanel />
+          </Panel>
         </>
       )}
       <footer className={styles.footer}>
@@ -95,6 +144,10 @@ export function App() {
             · The data is {DATA_AGE} days old: a newer Forever build may change some numbers
           </span>
         )}{" "}
+        ·{" "}
+        <ReportLink className={styles.footerLink} testId="footer-report">
+          Report a problem
+        </ReportLink>{" "}
         · Icons and art © Blizzard Entertainment
       </footer>
     </div>

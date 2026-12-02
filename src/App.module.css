@@ -77,3 +77,12 @@
 .outdated {
   color: var(--warn);
 }
+
+.footerLink {
+  color: var(--text-dim);
+}
+
+.footerLink:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}

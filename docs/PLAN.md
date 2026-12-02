@@ -129,8 +129,8 @@ Phases 0–7 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md)
 
 ## Launch polish (2026-12-02)
 - [x] L33: data refreshed to build 1.60.1.71139 (report in `docs/research/`; no golden moved; Fengus' Ferocity manual value fixed)
-- [ ] L36: beta notice + feedback links
-- [ ] L35: error boundaries
+- [x] L36: beta notice + feedback links (`src/ui/feedback`, issue template)
+- [x] L35: error boundaries (app + one per panel; e2e `?__crash=<scope>` hook)
 - [ ] L34: favicon + Open Graph preview
 
 ## Next ideas
