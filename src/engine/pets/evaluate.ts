@@ -1,5 +1,6 @@
 import type { SpecRotation, Spell, Talent, TargetsFile } from "@/data/types";
 import {
+  DEFAULT_HEAL_SETTINGS,
   evaluateAbility,
   evaluateWhite,
   talentModSources,
@@ -73,6 +74,7 @@ export function petState(
     effects,
     rotationAbilities: new Set(rotation.entries.map((e) => e.ability)),
     abilityHooks: [],
+    heal: DEFAULT_HEAL_SETTINGS,
   };
   // Owner abilities in the pet's list (Bestial Wrath) cost the owner's mana, not the pet's resource.
   const abilities = rotation.entries.map((entry) => {

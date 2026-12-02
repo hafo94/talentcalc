@@ -322,7 +322,109 @@ const HANDLERS: SpecialHandler[] = [
     name: "Lone Wolf",
     modeled: "+20% damage (aura 79) while no pet is active; choosing a pet in the Pet panel turns it off.",
   },
+  // ---- Phase 8: healing talents (section 4.2) ----
+  {
+    spellId: 20210,
+    name: "Illumination",
+    modeled:
+      "Heal crits of Flash of Light and Holy Light return x% of the base mana cost (expected value per cast).",
+    ability: (h) => (d, ctx) => {
+      if (!ILLUMINATION_SPELLS.has(d.spell.name)) return;
+      const first = d.parts.find((p) => p.heal && p.kind === "direct");
+      if (!first) return;
+      const value =
+        (Math.min(100, first.chances.crit) / 100) * (v(h, 0) / 100) * (v(h, 1) / 100) * baseManaCost(d, ctx);
+      if (value <= 0) return;
+      d.manaReturn.push({ label: h.label, value });
+      d.sources.push({
+        label: h.label,
+        kind: "talent",
+        text: `crits return ${v(h, 1)}% of the base mana cost`,
+      });
+    },
+  },
+  {
+    spellId: 431622,
+    name: "Divine Aegis",
+    modeled:
+      "Non-periodic heal crits shield the target for x% of the amount healed (expected value per cast).",
+    ability: (h) => (d) => {
+      const value = d.parts
+        .filter((p) => p.heal && p.kind === "direct")
+        .reduce(
+          (s, p) => s + p.count * p.perHit * (Math.min(100, p.chances.crit) / 100) * p.critMultiplier,
+          0,
+        );
+      if (value <= 0) return;
+      d.healExtras.push({ label: h.label, value: (value * v(h, 0)) / 100 });
+      d.sources.push({ label: h.label, kind: "talent", text: `crits shield for ${v(h, 0)}% of the heal` });
+    },
+  },
+  {
+    spellId: 1328569,
+    name: "Holy Binding",
+    modeled: "Flash Heal on another target also heals you for x% of the amount (assumed cast on others).",
+    ability: (h) => (d) => {
+      if (d.spell.name !== "Flash Heal") return;
+      const value = d.parts
+        .filter((p) => p.heal && p.kind === "direct")
+        .reduce(
+          (s, p) =>
+            s + p.count * p.perHit * expectedFactor(p.chances, (p.critMultiplier - 1) / p.chances.critBonus),
+          0,
+        );
+      if (value <= 0) return;
+      d.healExtras.push({ label: h.label, value: (value * v(h, 0)) / 100 });
+      d.sources.push({ label: h.label, kind: "talent", text: `heals you for ${v(h, 0)}% as much` });
+    },
+  },
+  {
+    spellId: 1328621,
+    name: "Bloom",
+    modeled:
+      "Rejuvenation and Regrowth heal x% of your Spirit when they expire (assumed to run their full duration).",
+    ability: (h) => (d, ctx) => {
+      if (d.spell.name !== "Rejuvenation" && d.spell.name !== "Regrowth") return;
+      const value = (v(h, 0) / 100) * ctx.stats.primary.spi.value;
+      if (value <= 0) return;
+      d.healExtras.push({ label: h.label, value });
+      d.sources.push({ label: h.label, kind: "talent", text: `+${v(h, 0)}% of Spirit when it expires` });
+    },
+  },
+  {
+    spellId: 408510,
+    name: "Water Shield",
+    modeled:
+      "A crit of your spells restores 2% of maximum mana (expected value per cast; the 3 globes are not counted).",
+    ability: (h) => (d, ctx) => {
+      if (d.kind !== "spell" || d.spell.costs.every((c) => c.powerType !== 0)) return;
+      const first = d.parts.find((p) => p.kind === "direct" && !p.absorb);
+      if (!first) return;
+      const value =
+        (Math.min(100, first.chances.crit) / 100) *
+        (first.chances.land / 100) *
+        (WATER_SHIELD_MANA_PCT / 100) *
+        (ctx.stats.mana?.value ?? 0);
+      if (value <= 0) return;
+      d.manaReturn.push({ label: h.label, value });
+      d.sources.push({
+        label: h.label,
+        kind: "talent",
+        text: `crits restore ${WATER_SHIELD_MANA_PCT}% of maximum mana`,
+      });
+    },
+  },
 ];
+
+/** src: Illumination tooltip (Forever): "your Flash of Light, Holy Light, Light's Vigil, or Holy Shock heal spell". */
+const ILLUMINATION_SPELLS = new Set(["Flash of Light", "Holy Light"]);
+/** src: Water Shield's globe spell 408511 (SpellEffect 137 ENERGIZE_PCT, base 2): 2% of maximum mana. */
+const WATER_SHIELD_MANA_PCT = 2;
+/** Mana cost before talents: SpellPower amount + % of base mana. */
+function baseManaCost(d: AbilityDraft, ctx: DamageContext): number {
+  const c = d.spell.costs.find((x) => x.powerType === 0);
+  return c ? c.amount + (c.pct / 100) * ctx.book.baseMana : 0;
+}
 
 function flurry(spellId: number): SpecialHandler {
   return {

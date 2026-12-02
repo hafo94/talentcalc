@@ -20,6 +20,7 @@ import {
   type AttackKind,
   type RollChances,
 } from "@/engine/combat";
+import { SCRIPTED_HEALS, healParts } from "./heal";
 import { OP, collectMods, type ModTotals } from "./mods";
 import { learn } from "./spellbook";
 import type {
@@ -468,7 +469,7 @@ function partsOf(
   return parts;
 }
 
-const partExpected = (p: DamagePart) =>
+export const partExpected = (p: DamagePart) =>
   p.count * p.perHit * expectedFactor(p.chances, (p.critMultiplier - 1) / p.chances.critBonus);
 
 /** Evaluates a rotation entry's ability (or a proc spell when `procSpell` is given) against the context's target. */
@@ -485,6 +486,12 @@ export function evaluateAbility(
     if ("reason" in l) return { key, available: false, reason: l.reason };
     spell = l.spell;
   }
+  if (SCRIPTED_HEALS.has(key))
+    return {
+      key,
+      available: false,
+      reason: "server-scripted heal: its amount is not in the client data (L37)",
+    };
   const kind = kindOf(spell);
   const script = SCRIPTS[key];
   const slot: AttackSlot | null =
@@ -555,6 +562,23 @@ export function evaluateAbility(
     if (typeof p === "string") return { key, available: false, reason: p };
     parts.push(...p);
   }
+  // Phase 8: heal, periodic heal and absorb parts (section 4.1)
+  parts.push(
+    ...healParts({
+      ctx,
+      spell,
+      key,
+      mods,
+      durationMs,
+      lines,
+      effectValue,
+      swiftmendBase: () => {
+        const rej = evaluateAbility({ ability: "Rejuvenation", kind: "dot" }, ctx);
+        const p = rej.available ? rej.parts.find((x) => x.heal && x.kind === "periodic") : undefined;
+        return p ? p.perHit * (rej.available ? rej.healTicks : 0) : null;
+      },
+    }),
+  );
   // combo points are awarded on a landed hit; an ability without damage (Slice and Dice) always "lands"
   const land = parts[0]?.chances.land ?? 100;
   comboPoints *= land / 100;
@@ -568,6 +592,8 @@ export function evaluateAbility(
     finisher: entry.kind === "finisher",
     parts,
     extras: [],
+    healExtras: [],
+    manaReturn: [],
     comboPoints,
     cpRefund: 0,
     sources: lines,
@@ -575,8 +601,28 @@ export function evaluateAbility(
   };
   for (const hook of ctx.abilityHooks) hook(draft, ctx);
 
-  const direct = draft.parts.filter((p) => p.kind === "direct");
-  const periodic = draft.parts.filter((p) => p.kind === "periodic");
+  const damage = draft.parts.filter((p) => !p.heal && !p.absorb);
+  const direct = damage.filter((p) => p.kind === "direct");
+  const periodic = damage.filter((p) => p.kind === "periodic");
+  const heal = draft.parts.filter((p) => p.heal);
+  const healDirect = heal.filter((p) => p.kind === "direct");
+  const healPeriodic = heal.find((p) => p.kind === "periodic");
+  const absorb = draft.parts.filter((p) => p.absorb).reduce((s, p) => s + p.perHit * p.count, 0);
+  const healExtra = draft.healExtras.reduce((s, x) => s + x.value, 0);
+  const expectedHealPeriodic = heal
+    .filter((p) => p.kind === "periodic")
+    .reduce((s, p) => s + partExpected(p), 0);
+  const expectedHeal = heal.reduce((s, p) => s + partExpected(p), 0) + absorb + healExtra;
+  const effectiveHeal = expectedHeal * (1 - Math.min(100, Math.max(0, ctx.heal.overhealPct)) / 100);
+  const manaReturn = draft.manaReturn.reduce((s, x) => s + x.value, 0);
+  const netMana = power === "mana" && cost > 0 ? Math.max(1, cost - manaReturn) : 0;
+  const healTargets = Math.max(
+    healDirect.reduce((s, p) => s + p.count, 0),
+    healPeriodic && periodicTicks(spell, durationMs) > 0
+      ? healPeriodic.count / periodicTicks(spell, durationMs)
+      : 0,
+    draft.parts.some((p) => p.absorb) ? 1 : 0,
+  );
   const expectedDirect = direct.reduce((a, p) => a + partExpected(p), 0);
   const expectedPeriodic = periodic.reduce((a, p) => a + partExpected(p), 0);
   const extra = draft.extras.reduce((a, x) => a + x.value, 0);
@@ -625,10 +671,32 @@ export function evaluateAbility(
     parts: draft.parts,
     expected,
     dpct: expected / execute,
+    heals: heal.length > 0 || absorb > 0,
+    healHit: healDirect[0]?.perHit ?? 0,
+    healCrit: (healDirect[0]?.perHit ?? 0) * (healDirect[0]?.critMultiplier ?? 1),
+    healRange: healDirect[0]?.range ?? null,
+    healTick: healPeriodic?.perHit ?? 0,
+    healTicks: healPeriodic ? periodicTicks(spell, durationMs) : 0,
+    healTargets,
+    absorb,
+    healExtras: draft.healExtras,
+    expectedHeal,
+    expectedHealPeriodic,
+    effectiveHeal,
+    hpct: effectiveHeal / execute,
+    manaReturn,
+    dpm: netMana > 0 ? expected / netMana : null,
+    hpm: netMana > 0 && expectedHeal > 0 ? effectiveHeal / netMana : null,
     sources: uniq,
     notes: draft.notes,
   };
   return result;
+}
+
+/** Ticks of the spell's periodic heal over `durationMs` (0 without one). */
+function periodicTicks(spell: Spell, durationMs: number): number {
+  const e = spell.effects.find((x) => x.aura === 8 && (x.periodMs ?? 0) > 0);
+  return e ? Math.floor(durationMs / e.periodMs! + 1e-9) : 0;
 }
 
 function dedupe(lines: SourceLine[]): SourceLine[] {

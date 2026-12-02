@@ -23,7 +23,7 @@ export const OP = {
 } as const;
 
 export const OP_LABEL: Readonly<Record<number, string>> = {
-  0: "damage",
+  0: "damage and healing", // Phase 8: the same op scales heals (Spiritual Healing, Healing Light)
   1: "duration",
   3: "effect 1",
   7: "crit chance",
@@ -34,7 +34,7 @@ export const OP_LABEL: Readonly<Record<number, string>> = {
   14: "cost",
   15: "crit damage bonus",
   16: "hit chance",
-  22: "periodic damage",
+  22: "periodic damage and healing",
   23: "effect 3",
 };
 

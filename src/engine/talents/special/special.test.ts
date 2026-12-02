@@ -24,7 +24,7 @@ describe("special handler registry", () => {
       const t = talents.find((x) => x.spellId === h.spellId);
       expect(t?.name, String(h.spellId)).toBe(h.name);
     }
-    expect(SPECIAL_HANDLERS.size).toBe(22);
+    expect(SPECIAL_HANDLERS.size).toBe(27); // Phase 8: + 5 healing handlers
   });
 });
 
