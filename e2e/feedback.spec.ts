@@ -90,3 +90,22 @@ test("a crash of the whole app shows the fallback with a reset", async ({ page }
   await crash.getByRole("button", { name: "Reset this build" }).click();
   await expect(page.getByText("Choose a class to start.")).toBeVisible();
 });
+
+test("favicon and social preview assets resolve under the base path", async ({ page }) => {
+  await page.goto("./");
+  const href = (sel: string) => page.locator(sel).first().getAttribute("href");
+  for (const sel of [
+    'link[rel="icon"][type="image/svg+xml"]',
+    'link[rel="icon"][sizes="32x32"]',
+    'link[rel="apple-touch-icon"]',
+  ]) {
+    const url = new URL((await href(sel))!, page.url()).href;
+    expect(url).toContain("/talentcalc/");
+    expect((await page.request.get(url)).status(), sel).toBe(200);
+  }
+  const meta = (p: string) => page.locator(`meta[property="${p}"]`).getAttribute("content");
+  expect(await meta("og:image")).toBe("https://hafo94.github.io/talentcalc/og.png");
+  expect(await meta("og:url")).toBe("https://hafo94.github.io/talentcalc/");
+  expect(await meta("og:title")).toBe("WoW Forever Talent Calculator");
+  expect((await page.request.get("./og.png")).status()).toBe(200);
+});

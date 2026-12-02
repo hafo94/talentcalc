@@ -36,7 +36,9 @@ npm run build && npm run preview  # production build, served at http://localhost
 ```
 Builds are shareable by URL hash (`#v1.mage.60.0.<payload>` for talents only, `#v2...` when the character has race, weapons, bonus stats, buffs or a target set; see ARCHITECTURE). The **Rotation editor** (reorder, conditions, on/off, Based on / Reset) and the **Simulation panel** (Run simulation: DPS ± stdev, breakdown, resource graph, combat log) are below the Damage panel (Sim tab on mobile); an edited rotation and the sim settings are part of the shareable link. The **Pet panel** (hunters and warlocks: pet or demon, Demonic Sacrifice, "Pet scales with your stats" toggle) adds pet damage to the Damage and Simulation panels, and the pet is part of the shareable link. Hover a talent for its DPS (next and last point), tick "Show the DPS of the next point on every talent" for a heat map, pick a **Level** (1-60), open **Stat weights** ("Simulate weights" for simulated EP) and **Compare builds** (pin A, edit B; the link shares both builds: `#<B>~<A>`). Screenshots: `docs/screenshots/`.
 
-Data refresh: `python3 tools/refresh_build.py` (see DATA_SOURCES).
+Data refresh: `python3 tools/refresh_build.py` (see DATA_SOURCES). The app is on Forever build 1.60.1.71139.
+
+Feedback: a dismissible beta notice and a footer "Report a problem" link open a GitHub issue prefilled with the build link and data build; every panel has an error boundary with a reset and a crash report. Favicon and social preview (Open Graph) assets are in `public/` (regenerate with `tools/assets/`).
 
 Deploy: `.github/workflows/deploy.yml` runs only on pushes to `main` (or manually). The repository currently has only the
 `claude/...` branch, so create `main` / merge into it. Enable Pages once: *Settings -> Pages -> Build and deployment -> Source:

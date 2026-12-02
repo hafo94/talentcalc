@@ -23,6 +23,7 @@ calculator + DPS calculator. It is a static web app (Vite + React + TS web app; 
 - Data refresh: `python3 tools/refresh_build.py [--build X] --date YYYY-MM-DD` (report only; `--switch` points the app at the build)
 - Research dumps: `python3 tools/research/extract_research.py data/raw/<build> docs/research`
 
+- Launch assets: `node tools/assets/make_icons.mjs` (favicon PNGs from `public/favicon.svg`), `node tools/assets/make_og.mjs` (`public/og.png` from `vite preview` on :4173).
 - Web app: `npm ci`, `npm run dev`, `npm test`, `npm run lint`, `npm run typecheck`, `npm run e2e`, `npm run build`
   (`npm run e2e:install` once for Playwright browsers; run e2e with `--trace off`)
 
@@ -38,3 +39,4 @@ calculator + DPS calculator. It is a static web app (Vite + React + TS web app; 
 - URL: `#v1` talent-only, `#v2` with character payload (`src/state/charCode.ts`). Existing links must keep decoding.
 - Pets come from `data/generated/<build>/pets/<owner>.json` (pipeline v4) and `data/manual/pets.json` ([VERIFY] base stats/scaling); the pet engine (`src/engine/pets`) reuses `computeCharacter`, `evaluateTarget`, `evaluateAbility` and `runRotation`; in the simulator a pet is a `FightModel` run by the same `Fight` with its own RNG stream; URL tag 8 (`PetChoice`).
 - Insight (`src/state/insight.ts`), stat weights (`src/state/weights.ts`, simulated in `src/engine/sim/weights.ts`) and compare (`src/state/compare.ts`) are differences of `derive` with `{ reference: false }`; never re-implement a rule there. Base stats below 60 come from `base-stats.json level1` (`src/engine/stats/levels.ts`, [VERIFY]). URL: a pinned compare build follows `~` (`#<B>~<A>`); `defaultPet` is only for classes picked in the UI. Accessibility: `npm run e2e` runs axe-core; new UI must have no serious/critical violations.
+- Feedback (`src/ui/feedback`): beta notice, `ReportLink` (GitHub issue prefilled with the page URL + data build, `report.ts` keeps URLs < 6000 chars), `ErrorBoundary` around the app and each panel; e2e crashes a scope with `?__crash=<scope>`.
