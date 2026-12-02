@@ -71,6 +71,7 @@ export function runSim(input: SimInput, config: SimConfig, opts: RunOptions = {}
   const petAcc: Accumulator = new Map();
   const dps = new Float64Array(n);
   const petDps = new Float64Array(n);
+  const hps = new Float64Array(n);
   const trace: FightTrace = { log: [], logLimit: config.logLimit, timeline: [] };
   const petTrace: FightTrace = { log: [], logLimit: config.logLimit, timeline: [] };
   let idle = 0;
@@ -96,6 +97,7 @@ export function runSim(input: SimInput, config: SimConfig, opts: RunOptions = {}
       : 0;
     dps[i] = (r.damage + pet) / config.fightSec;
     petDps[i] = pet / config.fightSec;
+    hps[i] = r.healing / config.fightSec;
     idle += r.idleSec;
     oom += r.oomSec;
     if (opts.onProgress && ((i + 1) % every === 0 || i + 1 === n)) opts.onProgress(i + 1, n);
@@ -118,8 +120,10 @@ export function runSim(input: SimInput, config: SimConfig, opts: RunOptions = {}
       ticks: s.ticks / n,
       averaged: s.averaged,
       pet,
+      healing: s.healing / n,
+      hps: s.healing / n / config.fightSec,
     }))
-    .filter((s) => s.damage > 0 || s.casts > 0)
+    .filter((s) => s.damage > 0 || s.casts > 0 || s.healing > 0)
     .sort((a, b) => b.damage - a.damage || a.key.localeCompare(b.key));
   const power = model.power;
   return {
@@ -127,6 +131,7 @@ export function runSim(input: SimInput, config: SimConfig, opts: RunOptions = {}
     rotationLabel: input.rotation.label,
     power,
     dps: summarize(dps),
+    hps: summarize(hps),
     pet: petModel && input.pet ? { name: input.pet.info.name, dps: summarize(petDps) } : null,
     sources,
     idleSec: idle / n,

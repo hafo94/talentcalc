@@ -1,5 +1,6 @@
 import type { AttackSlot, ClassToken, RotationEntry, SpecRotation, Spell } from "@/data/types";
 import {
+  DEFAULT_HEAL_SETTINGS,
   evaluateAbility,
   evaluateWhite,
   learn,
@@ -13,7 +14,6 @@ import {
 import { WINDFURY } from "@/engine/combat";
 import { evaluateDamage, prepareDamage, selfApplied, type Prepared } from "@/engine/rotation";
 import { evaluateTarget, mapAura, type RankedTalent } from "@/engine/stats";
-import { SPIRIT_REGEN, REGEN_TICK_SEC } from "./constants";
 import { activeProcs, SIM_PROC_TALENTS, type ActiveProcs } from "./procs";
 import type { SimInput } from "./types";
 
@@ -82,6 +82,8 @@ export interface FightModel {
   maxMana: number;
   spiritRegenPerSec: number; // outside the five-second rule
   castRegenPct: number; // talents (aura 134): % of Spirit regeneration while casting
+  mp5PerSec: number; // Phase 8: MP5 / 5, also inside the five-second rule
+  overheal: number; // Phase 8: share of healing wasted (0..0.9)
   classSet: number; // spell family set (charge buffs match casts by family mask)
   focus: { max: number; perSecond: number } | null; // Phase 6: pet focus (null for the player)
   sourcePrefix: string; // Phase 6: "" for the player, "<pet name>: " for a pet's damage sources and log lines
@@ -235,6 +237,7 @@ export function buildModel(input: SimInput): SimModel {
       spellMods: p.assembled.mapping.spellMods,
       selfBuffs: p.selfBuffs,
       handlers: p.handlers.filter((h) => !simHandled(h.handler.spellId)),
+      heal: input.heal,
     });
     const ctx = r.ctx;
     const melee = rotation.melee;
@@ -282,18 +285,8 @@ export function buildModel(input: SimInput): SimModel {
   const first = base.abilities.find((a): a is AbilityResult => a.available && a.power !== null);
   const power: PowerKind | null =
     first?.power ?? (prepared.stats.mana && prepared.stats.mana.value > 0 ? "mana" : null);
-  const spirit = SPIRIT_REGEN[prepare.classToken];
-  const castRegenPct = prepare.talents.reduce((sum, t) => {
-    const vals = t.talent.ranks[t.rank - 1]?.values ?? [];
-    return (
-      sum +
-      t.talent.effects.reduce(
-        (s, e, pos) =>
-          s + (e.effect === APPLY_AURA && e.aura === AURA_REGEN_WHILE_CASTING ? (vals[pos] ?? 0) : 0),
-        0,
-      )
-    );
-  }, 0);
+  // Phase 8: Spirit, MP5 and "while casting" come from the stat engine (talents with aura 134 included)
+  const regen = prepared.stats.manaRegen;
   const averaged = prepared.handlers
     .filter((h) => !simHandled(h.handler.spellId) && (h.handler.rotation || h.handler.ability))
     .map((h) => `${h.args.label}: ${h.handler.modeled}`);
@@ -308,8 +301,10 @@ export function buildModel(input: SimInput): SimModel {
     procs,
     prepared,
     maxMana: prepared.stats.mana?.value ?? 0,
-    spiritRegenPerSec: (spirit.flat + spirit.perSpirit * prepared.stats.primary.spi.value) / REGEN_TICK_SEC,
-    castRegenPct,
+    spiritRegenPerSec: regen?.spirit.value ?? 0,
+    castRegenPct: regen?.whileCasting.value ?? 0,
+    mp5PerSec: (regen?.mp5.value ?? 0) / 5,
+    overheal: Math.min(90, Math.max(0, (input.heal ?? DEFAULT_HEAL_SETTINGS).overhealPct)) / 100,
     classSet: book.classSet,
     focus: null,
     sourcePrefix: "",

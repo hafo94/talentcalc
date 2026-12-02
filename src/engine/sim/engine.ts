@@ -48,6 +48,7 @@ export const EV = {
   WAKE: 6,
   RAGE_TICK: 7,
   ENERGIZE_TICK: 8,
+  HOT_TICK: 9, // Phase 8: a: HoT id
 } as const;
 const SLOTS: readonly AttackSlot[] = ["mainHand", "offHand", "ranged"];
 const EPS = 1e-9;
@@ -62,6 +63,7 @@ export interface SourceAcc {
   misses: number;
   ticks: number;
   averaged: boolean;
+  healing: number; // Phase 8: effective healing and absorbs (after overheal)
 }
 export type Accumulator = Map<string, SourceAcc>;
 
@@ -72,6 +74,7 @@ export interface FightTrace {
 }
 export interface FightTotals {
   damage: number;
+  healing: number; // Phase 8
   idleSec: number;
   oomSec: number;
 }
@@ -89,6 +92,18 @@ interface Dot {
   critMult: number;
   schoolMask: number;
   pool: number; // Ignite: unticked damage
+  heal: boolean; // Phase 8: a periodic heal kept on one target ("dot" entry)
+}
+/** Phase 8: a periodic heal of a non-"dot" entry: every cast lands on another injured target and ticks on its own. */
+interface Hot {
+  entry: number;
+  source: string;
+  ticksLeft: number;
+  periodSec: number;
+  perTick: number;
+  crit: number;
+  critMult: number;
+  schoolMask: number;
 }
 interface BuffInstance {
   def: BuffDef;
@@ -156,6 +171,9 @@ export class Fight implements ConditionState {
   private isbUntil = -1;
   // stats
   private total = 0;
+  private totalHeal = 0;
+  private readonly hots = new Map<number, Hot>();
+  private hotId = 0;
   private idleSince = -1;
   private oomSince = -1;
   private idleSec = 0;
@@ -189,6 +207,7 @@ export class Fight implements ConditionState {
       critMult: 1,
       schoolMask: 1,
       pool: 0,
+      heal: false,
     });
     this.dots = model.entries.map((e) => dot(e.entry.ability));
     this.igniteSlot = this.dots.length;
@@ -291,6 +310,9 @@ export class Fight implements ConditionState {
           this.q.push(e.t + am.periodSec, EV.RAGE_TICK);
           break;
         }
+        case EV.HOT_TICK:
+          this.hotTick(e.a);
+          break;
         case EV.ENERGIZE_TICK: {
           const def = m.buffs[e.a]!;
           const pe = def.periodicEnergize!;
@@ -307,7 +329,7 @@ export class Fight implements ConditionState {
     if (this.idleSince >= 0) this.idleSec += this.T - this.idleSince;
     if (this.oomSince >= 0) this.oomSec += this.T - this.oomSince;
     for (const x of this.current.extraDps) this.deal(x.label, 1, x.dps * this.T, "hit", true);
-    return { damage: this.total, idleSec: this.idleSec, oomSec: this.oomSec };
+    return { damage: this.total, healing: this.totalHeal, idleSec: this.idleSec, oomSec: this.oomSec };
   }
 
   // ---- resources ----
@@ -323,7 +345,7 @@ export class Fight implements ConditionState {
   }
   private manaRate(atFsr: boolean): number {
     const base = this.model.spiritRegenPerSec * (1 + this.regenPct("mana") / 100);
-    return atFsr ? (base * this.castRegenPct()) / 100 : base;
+    return (atFsr ? (base * this.castRegenPct()) / 100 : base) + this.model.mp5PerSec; // Phase 8: MP5 always
   }
   private energyRate(): number {
     return ENERGY_PER_SECOND * (1 + this.regenPct("energy") / 100);
@@ -425,7 +447,7 @@ export class Fight implements ConditionState {
     if (!a.available) return null;
     if (this.cdReady[i]! > this.t + EPS) return null;
     if (a.category && (this.categoryReady.get(a.category) ?? 0) > this.t + EPS) return null;
-    if (se.requires >= 0 && !this.dots[se.requires]!.active) return null;
+    if (se.requires >= 0 && !this.dots[se.requires]!.active && !this.hotActive(se.requires)) return null;
     switch (e.kind) {
       case "nextSwing":
         if (this.queuedSwing >= 0 || !this.current.white.mainHand) return null;
@@ -621,7 +643,10 @@ export class Fight implements ConditionState {
     if (c.ticksLeft <= 0) this.endChannel();
     const p = c.part;
     if (!p) return;
-    if (p.kind === "periodic") {
+    if (p.heal) {
+      const crit = this.rng() * 100 < p.chances.crit; // Phase 8: Tranquility
+      this.heal(c.source, c.a.schoolMask, p.perHit * (crit ? p.critMultiplier : 1), crit);
+    } else if (p.kind === "periodic") {
       if (c.landed) {
         const crit = this.rng() * 100 < p.chances.crit;
         const dmg = p.perHit * (crit ? p.critMultiplier : 1);
@@ -655,6 +680,13 @@ export class Fight implements ConditionState {
     source: string,
     extraFactor = 1,
   ): { landed: boolean; crit: boolean } {
+    if (p.heal || p.absorb) {
+      // Phase 8: heals never miss; absorbs never crit and have no range
+      const crit = p.heal === true && this.rng() * 100 < p.chances.crit;
+      const base = p.range ? p.range[0] + this.rng() * (p.range[1] - p.range[0]) : p.perHit;
+      this.heal(source, a.schoolMask, base * (crit ? p.critMultiplier : 1), crit);
+      return { landed: true, crit };
+    }
     if (this.rng() * 100 >= p.chances.land) {
       this.miss(source, a.schoolMask);
       return { landed: false, crit: false };
@@ -689,7 +721,7 @@ export class Fight implements ConditionState {
     let firstCrit = false;
     let sawDirect = false;
     for (const p of parts) {
-      if (p.kind !== "direct") continue;
+      if (p.kind !== "direct" || p.heal || p.absorb) continue;
       for (let k = 0; k < p.count; k++) {
         const r = this.direct(a, p, src, execFactor);
         if (!sawDirect) {
@@ -699,7 +731,18 @@ export class Fight implements ConditionState {
         }
       }
     }
-    const periodic = parts.find((p) => p.kind === "periodic");
+    // Phase 8: heals (direct heals and absorbs, then a periodic heal), extras and mana returned by talents
+    for (const p of parts)
+      if (p.kind === "direct" && (p.heal || p.absorb))
+        for (let k = 0; k < p.count; k++) this.direct(a, p, src);
+    const hot = parts.find((p) => p.kind === "periodic" && p.heal);
+    if (hot) {
+      if (e.kind === "dot") this.applyDot(i, a, hot);
+      else this.applyHot(i, a, hot);
+    }
+    for (const x of a.healExtras) this.heal(x.label, a.schoolMask, x.value, false);
+    if (a.manaReturn > 0 && this.model.power === "mana") this.gain(a.manaReturn, a.key);
+    const periodic = parts.find((p) => p.kind === "periodic" && !p.heal);
     if (periodic) {
       if (!sawDirect) {
         landed = this.rng() * 100 < periodic.chances.land;
@@ -741,6 +784,7 @@ export class Fight implements ConditionState {
     d.critMult = p.critMultiplier;
     d.schoolMask = a.schoolMask;
     d.source = a.key;
+    d.heal = p.heal === true;
     d.expires = this.t + period * p.count;
     this.q.push(this.t + period, EV.TICK, i, d.gen);
   }
@@ -754,6 +798,9 @@ export class Fight implements ConditionState {
       this.deal("Ignite", 4, dmg, "tick");
     } else if (slot === this.deepWoundsSlot) {
       this.deal("Deep Wounds", 1, d.perTick, "tick");
+    } else if (d.heal) {
+      const crit = this.rng() * 100 < d.crit;
+      this.heal(d.source, d.schoolMask, d.perTick * (crit ? d.critMult : 1), crit, true);
     } else {
       const crit = this.rng() * 100 < d.crit;
       this.deal(d.source, d.schoolMask, d.perTick * (crit ? d.critMult : 1), crit ? "tickCrit" : "tick");
@@ -761,6 +808,39 @@ export class Fight implements ConditionState {
     }
     if (d.ticksLeft > 0) this.q.push(this.t + d.periodSec, EV.TICK, slot, gen);
     else d.active = false;
+  }
+  /** Phase 8: a HoT on a new target (count = ticks x targets: the targets' ticks are spread over the period). */
+  private applyHot(i: number, a: AbilityResult, p: DamagePart): void {
+    const ticks = Math.max(1, a.healTicks);
+    const targets = Math.max(1, Math.round(p.count / ticks));
+    const period = a.periodSec > 0 ? a.periodSec : a.durationSec / ticks;
+    for (let k = 0; k < targets; k++) {
+      const id = ++this.hotId;
+      this.hots.set(id, {
+        entry: i,
+        source: a.key,
+        ticksLeft: ticks,
+        periodSec: period,
+        perTick: p.perHit,
+        crit: p.chances.crit,
+        critMult: p.critMultiplier,
+        schoolMask: a.schoolMask,
+      });
+      this.q.push(this.t + period, EV.HOT_TICK, id);
+    }
+  }
+  private hotTick(id: number): void {
+    const h = this.hots.get(id);
+    if (!h) return;
+    h.ticksLeft--;
+    const crit = this.rng() * 100 < h.crit;
+    this.heal(h.source, h.schoolMask, h.perTick * (crit ? h.critMult : 1), crit, true);
+    if (h.ticksLeft > 0) this.q.push(this.t + h.periodSec, EV.HOT_TICK, id);
+    else this.hots.delete(id);
+  }
+  private hotActive(entry: number): boolean {
+    for (const h of this.hots.values()) if (h.entry === entry) return true;
+    return false;
   }
   private afterPeriodic(source: string): void {
     const pr = this.model.procs;
@@ -926,6 +1006,7 @@ export class Fight implements ConditionState {
         misses: 0,
         ticks: 0,
         averaged: false,
+        healing: 0,
       };
       this.acc.set(source, a);
     }
@@ -948,6 +1029,17 @@ export class Fight implements ConditionState {
     this.total += dmg;
     this.log(source, outcome, dmg);
     return dmg;
+  }
+  /** Phase 8: effective healing (raw x (1 - overheal)); counted like hits/ticks of the source. */
+  private heal(source: string, mask: number, raw: number, crit: boolean, tick = false): void {
+    const amount = raw * (1 - this.model.overheal);
+    const a = this.count(source, mask);
+    a.healing += amount;
+    if (tick) a.ticks++;
+    else a.hits++;
+    if (crit) a.crits++;
+    this.totalHeal += amount;
+    this.log(source, crit ? "healCrit" : "heal", amount);
   }
   private miss(source: string, mask: number): void {
     this.count(source, mask).misses++;

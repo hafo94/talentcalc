@@ -312,3 +312,45 @@ describe("mechanics (section 4.4)", () => {
     expect(shots).toBeLessThan(180 / 2.9 - aimed * 0.5);
   });
 });
+
+describe("Phase 8: healing in the simulator (section 8.4)", () => {
+  // Heal casts sample the evaluator's heal parts (crit roll, uniform range); HoTs tick per target; overheal is a factor.
+  const HEALERS: [ClassToken, number, string, string][] = [
+    ["priest", 1, "priest-holy", "HUMAN"],
+    ["priest", 0, "priest-discipline", "HUMAN"],
+    ["paladin", 0, "paladin-holy", "HUMAN"],
+    ["shaman", 2, "shaman-restoration", "ORC"],
+    ["druid", 2, "druid-restoration", "TAUREN"],
+  ];
+  for (const [token, spec, id, race] of HEALERS)
+    it(`S-H ${id}: simulated HPS within 3% of the analytical HPS (unlimited mana, 200 x 180 s)`, () => {
+      const s: SimScenario = {
+        classToken: token,
+        race,
+        talents: maxed(token, spec),
+        rotation: id,
+        bonus: { healing: 300 },
+      };
+      const analytical = runDamage(s).result.rotation.effectiveHps;
+      const r = sim(s, { iterations: 200 });
+      expect(r.dps.mean).toBe(0);
+      expect(Math.abs(r.hps.mean / analytical - 1)).toBeLessThan(0.03);
+    });
+  it("overheal scales the simulated healing; real mana cuts HPS; MP5 regenerates inside the five-second rule", () => {
+    const s: SimScenario = {
+      classToken: "priest",
+      race: "HUMAN",
+      rotation: "priest-holy",
+      bonus: { healing: 300 },
+    };
+    const a = sim(s, { iterations: 50 });
+    const b = sim({ ...s, heal: { overhealPct: 0, targets: 3 } }, { iterations: 50 });
+    expect(a.hps.mean / b.hps.mean).toBeCloseTo(0.8, 10); // same seed, same casts
+    expect(source(a, "Greater Heal").healing).toBeGreaterThan(0);
+    const oom = sim(s, { iterations: 50, unlimitedMana: false });
+    expect(oom.hps.mean).toBeLessThan(a.hps.mean * 0.3);
+    expect(oom.oomSec).toBeGreaterThan(100);
+    const m = buildModel(simInput({ ...s, bonus: { healing: 300, mp5: 50 } }));
+    expect(m.mp5PerSec).toBe(10);
+  });
+});

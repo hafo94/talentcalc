@@ -91,6 +91,8 @@ export function buildPetModel(input: SimInput, owner: SimModel): FightModel | nu
     maxMana: 0,
     spiritRegenPerSec: 0,
     castRegenPct: 0,
+    mp5PerSec: 0,
+    overheal: 0,
     classSet: owner.classSet,
     focus: pet.config.focus ? { max: pet.config.focus.max, perSecond: base.focusPerSecond ?? 0 } : null,
     sourcePrefix: `${pet.info.name}: `,

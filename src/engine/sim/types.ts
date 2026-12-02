@@ -1,5 +1,5 @@
 import type { School, SpecRotation, TargetsFile } from "@/data/types";
-import type { PowerKind } from "@/engine/abilities";
+import type { HealSettings, PowerKind } from "@/engine/abilities";
 import type { PetSetup } from "@/engine/pets";
 import type { PrepareArgs } from "@/engine/rotation";
 import type { TargetInput } from "@/engine/stats";
@@ -12,6 +12,7 @@ export interface SimInput {
   target: TargetInput; // presetTarget(...) incl. debuffs
   armorFormula: TargetsFile["armorFormula"];
   pet?: PetSetup | null; // Phase 6: the active pet (resolvePet), simulated as its own actor
+  heal?: HealSettings; // Phase 8: overheal and injured targets (default DEFAULT_HEAL_SETTINGS)
 }
 
 export interface SimConfig {
@@ -52,12 +53,26 @@ export interface SimSource {
   ticks: number; // periodic ticks per fight
   averaged: boolean; // expected-value damage from the analytical model (not sampled)
   pet: boolean; // Phase 6: a damage source of the pet (key "<pet name>: <source>")
+  healing: number; // Phase 8: mean effective healing and absorbs per fight (after overheal)
+  hps: number; // Phase 8
 }
 
 export interface SimLogLine {
   t: number;
   source: string;
-  outcome: "hit" | "crit" | "glance" | "miss" | "tick" | "tickCrit" | "cast" | "buff" | "fade" | "gain";
+  outcome:
+    | "hit"
+    | "crit"
+    | "glance"
+    | "miss"
+    | "tick"
+    | "tickCrit"
+    | "cast"
+    | "buff"
+    | "fade"
+    | "gain"
+    | "heal"
+    | "healCrit";
   damage: number;
   resource: number | null;
 }
@@ -67,6 +82,7 @@ export interface SimResult {
   rotationLabel: string;
   power: PowerKind | null;
   dps: Summary; // player + pet
+  hps: Summary; // Phase 8: effective healing per second of the player (after overheal)
   pet: { name: string; dps: Summary } | null; // Phase 6: the pet's share
   sources: SimSource[]; // sorted by damage
   idleSec: number; // mean seconds per fight with nothing to do (out of resource, waiting for cooldowns)
