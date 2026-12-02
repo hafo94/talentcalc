@@ -18,7 +18,8 @@ export default defineConfig({
   },
   build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 1100 },
   test: {
-    include: ["src/**/*.test.ts"],
+    // Phase 9: the talent audit (src/**/*.audit.ts) runs only through `npm run audit:talents`.
+    include: process.env.TALENT_AUDIT ? ["src/**/*.audit.ts"] : ["src/**/*.test.ts"],
     environment: "node",
   },
 });

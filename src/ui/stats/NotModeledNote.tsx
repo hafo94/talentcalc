@@ -9,6 +9,9 @@ const SECTIONS: { reason: NotModeledReason; title: string }[] = [
   { reason: "special", title: "Special effects not modeled yet" },
   { reason: "ability", title: "Abilities and cooldowns outside the default rotation (Phase 5)" },
   { reason: "unsupported", title: "Not supported yet" },
+  { reason: "simOnly", title: "Simulation only (burst cooldowns)" },
+  { reason: "manaOnly", title: "Mana only (sustainable DPS/HPS, time to out of mana)" },
+  { reason: "noEffect", title: "No DPS or HPS effect" },
 ];
 
 export function NotModeledNote({ d, race }: { d: Extract<Derived, { ok: true }>; race: string }) {
@@ -19,7 +22,7 @@ export function NotModeledNote({ d, race }: { d: Extract<Derived, { ok: true }>;
   if (n === 0 && racials.length === 0) return null;
   return (
     <details className={styles.details} data-testid="not-modeled">
-      <summary>Talents not modeled yet ({n})</summary>
+      <summary>Talents not modeled or without DPS effect ({n})</summary>
       {SECTIONS.map(({ reason, title }) => {
         const list = notes.filter((x) => x.reason === reason);
         if (list.length === 0) return null;

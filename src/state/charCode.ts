@@ -94,6 +94,7 @@ export interface CharacterCode {
   sim?: SimCode; // Phase 5; absent = DEFAULT_SIM_CODE
   pet?: PetChoice; // Phase 6; absent = NO_PET (no pet, scaling on)
   heal?: HealCode; // Phase 8; absent = DEFAULT_HEAL_CODE
+  mending?: number; // Phase 9 (tag 10): Prayer of Mending heals per cast, 1..9; absent = all charges
 }
 
 export const TAG = {
@@ -106,7 +107,10 @@ export const TAG = {
   sim: 7,
   pet: 8,
   heal: 9, // Phase 8
+  mending: 10, // Phase 9: Prayer of Mending heals per cast (omitted: all charges)
 } as const;
+/** Phase 9: the most Prayer of Mending heals a link can ask for (the spell has 5 charges in 71139). */
+export const MENDING_MAX = 9;
 export const DEFAULT_SIM_CODE: SimCode = { fightSec: 180, iterations: 1000, seed: 1, unlimitedMana: true };
 /** Entry head bits above the kind (kind < 16). */
 const ENTRY_OFF = 16;
@@ -205,6 +209,7 @@ export function encodeCharacterBytes(c: CharacterCode): number[] {
   const h = c.heal;
   if (h && JSON.stringify(h) !== JSON.stringify(DEFAULT_HEAL_CODE))
     record(TAG.heal, [h.overhealPct, h.targets, h.selfHeal ? 1 : 0].flatMap(varint));
+  if (c.mending) record(TAG.mending, varint(c.mending));
   return out;
 }
 
@@ -350,6 +355,10 @@ export function decodeCharacterBytes(bytes: Uint8Array): CharacterCode | null {
       case TAG.heal:
         if (v.length !== 3 || v[2]! > 1) return null;
         c.heal = { overhealPct: v[0]!, targets: v[1]!, selfHeal: v[2] === 1 };
+        break;
+      case TAG.mending:
+        if (v.length !== 1 || v[0]! < 1 || v[0]! > MENDING_MAX) return null;
+        c.mending = v[0]!;
         break;
       default:
         break; // unknown tag from a newer version: ignore

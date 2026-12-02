@@ -69,9 +69,18 @@ describe("character payload", () => {
       }),
     ).toBe(g);
   });
+  it("Phase 9: tag 10 holds the Prayer of Mending heals per cast (golden from the Python encoder: [10, 1, 2] = CgEC)", () => {
+    const c: CharacterCode = { ...DEFAULT_CHARACTER, mending: 2 };
+    const bytes = encodeCharacterBytes(c);
+    expect(bytes).toEqual([10, 1, 2]);
+    expect(bytesToBase64Url(Uint8Array.from(bytes))).toBe("CgEC");
+    expect(decodeCharacterBytes(Uint8Array.from(bytes))).toEqual(c);
+    expect(decodeCharacterBytes(Uint8Array.from([10, 1, 0]))).toBeNull(); // 1..9
+    expect(encodeCharacterBytes(DEFAULT_CHARACTER)).toEqual([]); // absent = all charges
+  });
   it("skips unknown tags, rejects bad ones", () => {
     const known = encodeCharacterBytes(WARRIOR_B);
-    const withUnknown = Uint8Array.from([...known, 10, 2, 1, 2]); // Phase 8: tag 9 is the heal record
+    const withUnknown = Uint8Array.from([...known, 11, 2, 1, 2]); // Phase 9: tag 10 is the Prayer of Mending record
     expect(decodeCharacterBytes(withUnknown)).toEqual(WARRIOR_B);
     expect(decodeCharacterBytes(Uint8Array.from([2, 1, 5]))).toBeNull(); // weapons need 4 varints
     expect(decodeCharacterBytes(Uint8Array.from([4, 1, 1, 1, 1, 2]))).toBeNull(); // tag order

@@ -11,7 +11,13 @@ import styles from "./DamagePanel.module.css";
 
 type Ok = Extract<Derived, { ok: true }>;
 
-function Settings() {
+/** Phase 9: charges of the rotation's Prayer of Mending (0 without it): its effect 1. */
+function mendingCharges(d: Ok): number {
+  const a = d.damage?.result.abilities.find((x) => x.available && x.key === "Prayer of Mending");
+  return a && a.available ? (a.spell.effects.find((e) => e.index === 1)?.base ?? 0) : 0;
+}
+
+function Settings({ mending }: { mending: number }) {
   const heal = useCharacter((s) => s.heal);
   const setHeal = useCharacter((s) => s.setHeal);
   const [lo, hi] = HEAL_LIMITS.overhealPct;
@@ -45,6 +51,26 @@ function Settings() {
           </option>
         ))}
       </select>
+      {mending > 0 && (
+        <>
+          <label htmlFor="heal-mending" className={styles.line}>
+            Prayer of Mending heals
+          </label>
+          <select
+            id="heal-mending"
+            data-testid="heal-mending"
+            value={heal.mendingHeals ?? 0}
+            onChange={(e) => setHeal({ mendingHeals: Number(e.target.value) })}
+          >
+            <option value={0}>All {mending}</option>
+            {Array.from({ length: mending - 1 }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
     </div>
   );
 }
@@ -103,7 +129,7 @@ export function HealingPanel() {
           {fmtDec1(r.hps)} before {overheal}% overheal · analytical average
         </span>
       </div>
-      <Settings />
+      <Settings mending={mendingCharges(d)} />
       <p className={styles.line} data-testid="heal-mana">
         {r.mana ? manaText(r.mana, "HPS") : "No mana cost"}
         {r.mana && r.mana.hpm > 0 ? ` · ${fmtDec2(r.mana.hpm)} healing per mana` : ""}

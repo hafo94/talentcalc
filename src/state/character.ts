@@ -6,6 +6,7 @@ import { EMPTY_BONUS, ammoFor, weaponsForSlot, type BonusStats } from "@/engine/
 import {
   BONUS_SCALE,
   DEFAULT_HEAL_CODE,
+  MENDING_MAX,
   type CharacterCode,
   type CustomTarget,
   type HealCode,
@@ -77,10 +78,10 @@ export interface CharacterState {
   custom: CustomTarget;
   weapons: WeaponsFile | null; // lazy weapons.json
   pet: PetChoice; // Phase 6: active pet, sacrificed demon, owner scaling (URL tag 8)
-  heal: { overhealPct: number; targets: number }; // Phase 8: Healing panel (URL tag 9)
+  heal: { overhealPct: number; targets: number; mendingHeals?: number }; // Phase 8: Healing panel (URL tag 9; Phase 9: tag 10)
   selfHeal: boolean; // Phase 8: leveling panel "self-heal between pulls" (URL tag 9)
   setRace(id: number): void;
-  setHeal(patch: Partial<HealCode>): void; // Phase 8
+  setHeal(patch: Partial<HealCode> & { mendingHeals?: number }): void; // Phase 8 (Phase 9: mendingHeals, 0 = all)
   setPet(patch: Partial<PetChoice>): void;
   /** Phase 6: the pet of a link, checked against pets/<class>.json (false if something was dropped). */
   applyPet(code: PetChoice | undefined, file: PetFile | null): boolean;
@@ -209,7 +210,12 @@ export function characterFromCode(
     : DEFAULT_CUSTOM;
   const h = clampHeal(code.heal ?? DEFAULT_HEAL_CODE);
   if (code.heal && JSON.stringify(h) !== JSON.stringify(code.heal)) ok = false;
-  const heal = { overhealPct: h.overhealPct, targets: h.targets };
+  const mending = code.mending ? Math.min(MENDING_MAX, Math.max(1, code.mending)) : 0;
+  const heal = {
+    overhealPct: h.overhealPct,
+    targets: h.targets,
+    ...(mending ? { mendingHeals: mending } : {}),
+  };
   return {
     value: {
       raceId,
@@ -241,7 +247,14 @@ export const useCharacter = create<CharacterState>()((set, get) => ({
   },
   setHeal(patch) {
     const h = clampHeal({ ...get().heal, selfHeal: get().selfHeal, ...patch });
-    set({ heal: { overhealPct: h.overhealPct, targets: h.targets }, selfHeal: h.selfHeal });
+    const m = Math.min(
+      MENDING_MAX,
+      Math.max(0, Math.round(patch.mendingHeals ?? get().heal.mendingHeals ?? 0)),
+    );
+    set({
+      heal: { overhealPct: h.overhealPct, targets: h.targets, ...(m ? { mendingHeals: m } : {}) },
+      selfHeal: h.selfHeal,
+    });
   },
   setPet(patch) {
     set({ pet: { ...get().pet, ...patch } });
@@ -320,8 +333,9 @@ export const useCharacter = create<CharacterState>()((set, get) => ({
       ...(s.heal.overhealPct !== DEFAULT_HEAL_CODE.overhealPct ||
       s.heal.targets !== DEFAULT_HEAL_CODE.targets ||
       s.selfHeal !== DEFAULT_HEAL_CODE.selfHeal
-        ? { heal: { ...s.heal, selfHeal: s.selfHeal } }
+        ? { heal: { overhealPct: s.heal.overhealPct, targets: s.heal.targets, selfHeal: s.selfHeal } }
         : {}),
+      ...(s.heal.mendingHeals ? { mending: s.heal.mendingHeals } : {}),
     };
   },
 }));

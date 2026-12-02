@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { NotModeled } from "@/engine/stats";
 import type { Impact } from "@/state/insight";
 import { pointsContext, useCalc } from "@/state/store";
 import { fmtDec1, fmtDec2, fmtInt, fmtSigned } from "@/ui/stats/format";
@@ -52,6 +53,22 @@ function ImpactLine({ label, x, testId }: { label: string; x: Impact; testId: st
   );
 }
 
+/** Phase 9: why a talent shows no DPS (no silent 0). */
+function notModeledText(n: NotModeled): string {
+  switch (n.reason) {
+    case "noEffect":
+      return `No DPS or HPS effect: ${n.detail}.`;
+    case "manaOnly":
+      return "Mana only: changes sustainable DPS/HPS and time to out of mana.";
+    case "simOnly":
+      return "Burst cooldown: counted in the simulation only.";
+    case "inactive":
+      return `Inactive: ${n.detail}.`;
+    default:
+      return "Not modeled: its DPS is not counted.";
+  }
+}
+
 export function TalentTooltip() {
   const nodeId = useTooltip((s) => s.nodeId);
   const anchor = useTooltip((s) => s.anchor);
@@ -66,7 +83,7 @@ export function TalentTooltip() {
     () => (inp && nodeId !== null ? insightCache.impact(inp, nodeId) : null),
     [inp, nodeId],
   );
-  const notModeled = d.ok && nodeId !== null && d.notModeled.some((n) => n.nodeId === nodeId);
+  const notModeled = d.ok && nodeId !== null ? (d.notModeled.find((n) => n.nodeId === nodeId) ?? null) : null;
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
 
   const model = useMemo(() => {
@@ -130,7 +147,11 @@ export function TalentTooltip() {
         <div className={styles.impact} data-testid="talent-impact">
           {impact.next && <ImpactLine label="Next point" x={impact.next} testId="impact-next" />}
           {impact.prev && <ImpactLine label="Last point" x={impact.prev} testId="impact-prev" />}
-          {notModeled && <div className={styles.grey}>Not modeled: its DPS is not counted.</div>}
+          {notModeled && (
+            <div className={styles.grey} data-testid="impact-note">
+              {notModeledText(notModeled)}
+            </div>
+          )}
         </div>
       )}
       {model.learnHint && <div className={styles.green}>Click to learn</div>}

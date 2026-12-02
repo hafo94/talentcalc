@@ -7,7 +7,7 @@ import {
   rotationsFile,
   targetsFile,
 } from "@/data";
-import type { ClassSpellFile, MagicSchool, PetFile, SpecRotation, TargetPresetId } from "@/data/types";
+import type { ClassSpellFile, MagicSchool, PetFile, SpecRotation, Spell, TargetPresetId } from "@/data/types";
 import { DEFAULT_HEAL_SETTINGS, evaluateAbility, type AbilityResult } from "@/engine/abilities";
 import { levelingEstimate, type LevelingResult } from "@/engine/leveling";
 import { PET_TALENT_IDS, evaluatePet, resolvePet, type PetDamage, type ResolvedPet } from "@/engine/pets";
@@ -18,6 +18,8 @@ import {
   evaluateDamage,
   pickRotation,
   prepareDamage,
+  SCRIPTED_NO_EFFECT,
+  talentRelevance,
   type DamageResult,
 } from "@/engine/rotation";
 import type { SimInput } from "@/engine/sim/types";
@@ -31,6 +33,7 @@ import {
   type CharacterStats,
   type EquippedWeapons,
   type NotModeled,
+  type RankedTalent,
   type TalentMapping,
   type TargetInput,
   type TargetView,
@@ -252,7 +255,8 @@ export function derive(
   if (prepared && opts.reference !== false) {
     const solo = rotation.role === "healer";
     const base = rotationsFile.rotations.find((r) => r.class === tree.token && r.spec === rotation.spec);
-    const levelRot = solo ? { ...rotation, entries: base?.solo ?? [] } : rotation;
+    // Phase 9: the solo entries are a damage rotation (Holy Shock and Penance deal damage there)
+    const levelRot = solo ? { ...rotation, role: "dps" as const, entries: base?.solo ?? [] } : rotation;
     const sameView = at("same");
     const lr = evaluateDamage({
       level: calc.level,
@@ -323,7 +327,7 @@ export function derive(
     view,
     reference,
     mapping: a.mapping,
-    notModeled: notModeled(a.mapping, tree, damage),
+    notModeled: notModeled(a.mapping, tree, damage, talents),
     damage,
     weaponsLoading: ch.weapons === null,
     leveling,
@@ -356,17 +360,54 @@ export function simInputFor(calc: CalcInput, ch: CharInput, custom: SpecRotation
   }
 }
 
-/** Talents the damage engine now models are dropped from the "not modeled" list. */
-function notModeled(mapping: TalentMapping, tree: ClassTree, damage: DamageView | null): NotModeled[] {
+/**
+ * Talents the damage engine now models are dropped from the "not modeled" list. Phase 9: burst talents of the rotation
+ * are "simulation only", and invested talents without a DPS/HPS effect say why (talentRelevance).
+ */
+function notModeled(
+  mapping: TalentMapping,
+  tree: ClassTree,
+  damage: DamageView | null,
+  talents: readonly RankedTalent[],
+): NotModeled[] {
   if (!damage) return mapping.notModeled;
   const used = new Set(damage.result.abilities.filter((x) => x.available).map((x) => x.key));
   for (const s of damage.rotation.selfBuffs) used.add(s);
-  return mapping.notModeled.filter((n) => {
+  const burst = new Set(damage.rotation.entries.filter((e) => e.kind === "burst").map((e) => e.ability));
+  const out: NotModeled[] = [];
+  for (const n of mapping.notModeled) {
     const t = tree.nodes.get(n.nodeId)?.talent;
-    if (!t) return true;
-    if (n.reason === "special" && SPECIAL_HANDLERS.has(t.spellId)) return false;
-    if (PET_TALENT_IDS.has(t.spellId)) return false; // Phase 6: modeled with the pet choice (Pet panel)
-    if (n.reason === "ability" && used.has(t.name)) return false;
-    return true;
-  });
+    if (!t) {
+      out.push(n);
+      continue;
+    }
+    if (n.reason === "special" && SPECIAL_HANDLERS.has(t.spellId)) continue;
+    if (n.reason === "special" && SCRIPTED_NO_EFFECT[t.spellId]) continue; // Phase 9: reported by talentRelevance
+    if (PET_TALENT_IDS.has(t.spellId)) continue; // Phase 6: modeled with the pet choice (Pet panel)
+    if (n.reason === "ability" && SPECIAL_HANDLERS.has(t.spellId)) continue; // Phase 9: Water Shield's handler
+    if (n.reason === "ability" && used.has(t.name)) {
+      if (burst.has(t.name))
+        out.push({ ...n, reason: "simOnly", detail: "burst cooldown: counted in the simulation only (L28)" });
+      continue;
+    }
+    out.push(n);
+  }
+  const ctx = damage.result.ctx;
+  const linked = (sp: Spell) =>
+    [...(sp.links ?? []), ...(sp.enchant?.spells.map((x) => x.spell) ?? [])].flatMap((id) => {
+      const x = ctx.book.spells.get(id);
+      return x ? [x] : [];
+    });
+  // the spells the rotation casts, incl. the spells of its self-buffs and imbues (Windfury's attack, Rockbiter's aura)
+  const cast = [
+    ...damage.result.abilities.flatMap((a) => (a.available ? [a.spell] : [])),
+    ...damage.result.rotation.casts.map((c) => c.ability.spell),
+    ...ctx.selfBuffs.flatMap((sp) => [sp, ...linked(sp)]),
+  ];
+  for (const { talent: t, rank } of talents) {
+    if (out.some((n) => n.nodeId === t.nodeId) || SPECIAL_HANDLERS.has(t.spellId)) continue;
+    const r = talentRelevance(t, ctx.book, cast);
+    if (r) out.push({ nodeId: t.nodeId, name: t.name, rank, reason: r.kind, detail: r.detail });
+  }
+  return out;
 }

@@ -30,14 +30,19 @@
       "entries": [{ "ability": "Heroic Strike", "kind": "nextSwing" }],
       "notes": ["Tank spec: basic damage only. Shield Slam and Revenge need a shield and block/dodge procs (Q46)."] },
 
-    { "id": "paladin-holy", "class": "paladin", "spec": 0, "label": "Holy healing: Holy Light", "role": "healer", "tier": 2,
+    { "id": "paladin-holy", "class": "paladin", "spec": 0, "label": "Holy healing: Light's Vigil, Holy Shock, Holy Light", "role": "healer", "tier": 2,
       "selfBuffs": [], "melee": false, "autoShot": false, "selfHeal": ["Holy Light"],
       "entries": [
         { "ability": "Divine Favor", "kind": "burst" },
+        { "ability": "Light's Vigil", "kind": "cooldown" },
+        { "ability": "Holy Shock", "kind": "cooldown" },
         { "ability": "Holy Light", "kind": "filler" }
       ],
-      "solo": [{ "ability": "Holy Strike", "kind": "cooldown" }],
-      "notes": ["Healing rotation: Holy Light as the filler (Flash of Light heals more per mana: try it in the rotation editor). Holy Shock and Light's Vigil are server-scripted heals: not modeled (L37)."] },
+      "solo": [
+        { "ability": "Holy Shock", "kind": "cooldown" },
+        { "ability": "Holy Strike", "kind": "cooldown" }
+      ],
+      "notes": ["Healing rotation: Light's Vigil and Holy Shock on cooldown, Holy Light as the filler (Flash of Light heals more per mana: try it in the rotation editor). Light's Vigil's party heal is counted at its cast (in game it lands with the next Holy Shock, whose cooldown it resets; the reset is not modeled). Lay on Hands (once per fight) can be added as a burst entry (simulation only)."] },
     { "id": "paladin-protection", "class": "paladin", "spec": 1, "label": "Basic: Holy Strike", "role": "tank", "tier": 3,
       "selfBuffs": [], "melee": true, "autoShot": false, "selfHeal": ["Holy Light"],
       "entries": [{ "ability": "Holy Strike", "kind": "cooldown" }],
@@ -47,9 +52,10 @@
       "entries": [
         { "ability": "Hammer of Wrath", "kind": "cooldown" },
         { "ability": "Holy Strike", "kind": "cooldown" },
-        { "ability": "Judgement", "kind": "cooldown" }
+        { "ability": "Judgement", "kind": "cooldown" },
+        { "ability": "Holy Shock", "kind": "cooldown" }
       ],
-      "notes": ["Hammer of Wrath is an execute-phase (simulation only) entry; it needs no ranged weapon (Q66). Seal of Righteousness, Consecration and Exorcism (Undead/Demon only) are not modeled."] },
+      "notes": ["Hammer of Wrath is an execute-phase (simulation only) entry; it needs no ranged weapon (Q66). Holy Shock (Holy talent) deals damage in a damage rotation. Seal of Righteousness and Exorcism (Undead/Demon only) are not in the rotation."] },
 
     { "id": "hunter-beast-mastery", "class": "hunter", "spec": 0, "label": "Ranged: Aimed, Multi, Arcane Shot, Serpent Sting", "role": "dps", "tier": 2,
       "selfBuffs": ["Aspect of the Hawk", "Hunter's Mark"], "melee": false, "autoShot": true,
@@ -115,23 +121,26 @@
       ],
       "notes": ["Opener (Ambush, Premeditation) and Death Mark are not modeled."] },
 
-    { "id": "priest-discipline", "class": "priest", "spec": 0, "label": "Discipline healing: Power Word: Shield, Flash Heal", "role": "healer", "tier": 2,
+    { "id": "priest-discipline", "class": "priest", "spec": 0, "label": "Discipline healing: Power Word: Shield, Penance, Flash Heal", "role": "healer", "tier": 2,
       "selfBuffs": [], "melee": false, "autoShot": false, "selfHeal": ["Greater Heal", "Heal", "Lesser Heal"],
       "entries": [
         { "ability": "Inner Focus", "kind": "burst" },
         { "ability": "Power Word: Shield", "kind": "maintain", "everySec": 5 },
+        { "ability": "Penance", "kind": "cooldown" },
         { "ability": "Flash Heal", "kind": "filler" }
       ],
       "solo": [
         { "ability": "Shadow Word: Pain", "kind": "dot" },
         { "ability": "Mind Blast", "kind": "cooldown" },
+        { "ability": "Penance", "kind": "cooldown" },
         { "ability": "Smite", "kind": "filler" }
       ],
-      "notes": ["Healing rotation: Power Word: Shield on a new target every 5 s (Weakened Soul allows one per target every 15 s, three injured targets), Flash Heal as the filler. Penance and Prayer of Mending are server-scripted heals: not modeled (L37)."] },
-    { "id": "priest-holy", "class": "priest", "spec": 1, "label": "Holy healing: Renew, Greater Heal", "role": "healer", "tier": 2,
+      "notes": ["Healing rotation: Power Word: Shield on a new target every 5 s (Weakened Soul allows one per target every 15 s, three injured targets), Penance on cooldown (three heals over its 2 s channel), Flash Heal as the filler. Prayer of Mending (Holy talent) can be added in the rotation editor."] },
+    { "id": "priest-holy", "class": "priest", "spec": 1, "label": "Holy healing: Prayer of Mending, Renew, Greater Heal", "role": "healer", "tier": 2,
       "selfBuffs": [], "melee": false, "autoShot": false, "selfHeal": ["Greater Heal", "Heal", "Lesser Heal"],
       "entries": [
         { "ability": "Inner Focus", "kind": "burst" },
+        { "ability": "Prayer of Mending", "kind": "cooldown" },
         { "ability": "Renew", "kind": "maintain", "everySec": 5 },
         { "ability": "Greater Heal", "kind": "filler" }
       ],
@@ -141,7 +150,7 @@
         { "ability": "Mind Blast", "kind": "cooldown" },
         { "ability": "Smite", "kind": "filler" }
       ],
-      "notes": ["Healing rotation: Renew on a new target every 5 s (three injured targets), Greater Heal as the filler. Prayer of Healing and Flash Heal can be added in the rotation editor."] },
+      "notes": ["Healing rotation: Prayer of Mending on cooldown (its heals per cast are set in the Healing panel), Renew on a new target every 5 s (three injured targets), Greater Heal as the filler. Prayer of Healing and Flash Heal can be added in the rotation editor."] },
     { "id": "priest-shadow", "class": "priest", "spec": 2, "label": "Shadow: SW:P, Devouring Plague, Mind Blast, Mind Flay", "role": "dps", "tier": 1,
       "selfBuffs": ["Shadowform"], "melee": false, "autoShot": false, "selfHeal": ["Greater Heal", "Heal", "Lesser Heal"],
       "entries": [
@@ -153,21 +162,25 @@
       ],
       "notes": ["Power Infusion (Discipline talent) is a simulation-only cooldown, cast on yourself (Q67). Shadow Word: Death and Vampiric Embrace are not in the rotation."] },
 
-    { "id": "shaman-elemental", "class": "shaman", "spec": 0, "label": "Elemental: Flame Shock, Chain Lightning, Lightning Bolt", "role": "dps", "tier": 1,
+    { "id": "shaman-elemental", "class": "shaman", "spec": 0, "label": "Elemental: Flame Shock, Chain Lightning, Earth Shock, Lightning Bolt", "role": "dps", "tier": 1,
       "selfBuffs": [], "melee": false, "autoShot": false, "selfHeal": ["Healing Wave"],
       "entries": [
+        { "ability": "Lightning Mastery", "kind": "burst" },
         { "ability": "Flame Shock", "kind": "dot" },
         { "ability": "Chain Lightning", "kind": "cooldown" },
+        { "ability": "Earth Shock", "kind": "cooldown" },
         { "ability": "Lightning Bolt", "kind": "filler" }
       ],
-      "notes": ["Single target. Clearcasting (Elemental Focus) only affects mana."] },
-    { "id": "shaman-enhancement", "class": "shaman", "spec": 1, "label": "Enhancement: Windfury Weapon, Stormstrike, Flame Shock", "role": "dps", "tier": 2,
+      "notes": ["Single target. Earth Shock shares the 6 s Shock cooldown with Flame Shock (Reverberation shortens it). Lightning Mastery is a burst cooldown (simulation only). Clearcasting (Elemental Focus) only affects mana. Talent audit: docs/audits/shaman-talents.md."] },
+    { "id": "shaman-enhancement", "class": "shaman", "spec": 1, "label": "Enhancement: Windfury Weapon, Stormstrike, Flame Shock, Earth Shock", "role": "dps", "tier": 2,
       "selfBuffs": ["Windfury Weapon"], "melee": true, "autoShot": false, "selfHeal": ["Healing Wave"],
       "entries": [
+        { "ability": "Rage of the Farseer", "kind": "burst" },
         { "ability": "Stormstrike", "kind": "cooldown" },
-        { "ability": "Flame Shock", "kind": "dot" }
+        { "ability": "Flame Shock", "kind": "dot" },
+        { "ability": "Earth Shock", "kind": "cooldown" }
       ],
-      "notes": ["Maelstrom Weapon and the Stormstrike debuff are not modeled."] },
+      "notes": ["Windfury Weapon is applied before the fight; add Rockbiter, Flametongue or Frostbrand Weapon in the rotation editor to use that imbue instead. Maelstrom Weapon: a free instant Lightning Bolt every 5 stacks (expected value). Stormstrike's debuff boosts the next Lightning Bolt, Chain Lightning or Earth Shock. Rage of the Farseer is a burst cooldown (simulation only). Talent audit: docs/audits/shaman-talents.md."] },
     { "id": "shaman-restoration", "class": "shaman", "spec": 2, "label": "Restoration healing: Riptide, Healing Wave", "role": "healer", "tier": 2,
       "selfBuffs": [], "melee": false, "autoShot": false, "selfHeal": ["Healing Wave"],
       "entries": [
@@ -179,7 +192,7 @@
         { "ability": "Flame Shock", "kind": "dot" },
         { "ability": "Lightning Bolt", "kind": "filler" }
       ],
-      "notes": ["Healing rotation: Riptide kept on one target, Healing Wave as the filler; Chain Heal reaches the injured targets set in the Healing panel. Riptide's direct heal and Earth Shield are server-scripted: not modeled (L37)."] },
+      "notes": ["Healing rotation: Riptide kept on one target, Healing Wave as the filler; Chain Heal reaches the injured targets set in the Healing panel. Riptide's direct part (DUMMY, base 0) and Earth Shield (level-scaled formula) are not modeled (L42)."] },
 
     { "id": "mage-arcane", "class": "mage", "spec": 0, "label": "Arcane: Arcane Wrath, Arcane Missiles", "role": "dps", "tier": 2,
       "selfBuffs": [], "melee": false, "autoShot": false,

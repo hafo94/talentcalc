@@ -43,7 +43,7 @@ describe("URL tag 8 (pet)", () => {
     expect(encodeBuild(build("hunter", { ...DEFAULT_CHARACTER, pet: NO_PET }))).toBe("#v1.hunter.60.0");
     expect(decodeCharacterBytes(Uint8Array.from([8, 3, 2, 0, 2]))).toBeNull(); // flag > 1
     expect(decodeCharacterBytes(Uint8Array.from([8, 2, 2, 0]))).toBeNull(); // 3 varints
-    expect(decodeCharacterBytes(Uint8Array.from([8, 3, 2, 0, 0, 10, 1, 0]))?.pet).toEqual({
+    expect(decodeCharacterBytes(Uint8Array.from([8, 3, 2, 0, 0, 11, 1, 0]))?.pet).toEqual({
       family: 2,
       sacrifice: 0,
       scaling: true,
