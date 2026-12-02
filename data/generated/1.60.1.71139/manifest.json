@@ -2,7 +2,7 @@
  "build": "1.60.1.71139",
  "eraBuild": "1.15.9.70576",
  "generatedAt": "2026-12-02",
- "pipelineVersion": 4,
+ "pipelineVersion": 5,
  "options": {
   "includeHiddenNodes": false,
   "eraFallback": true
@@ -146,6 +146,11 @@
    "sha256": "58ab02a681f54ca671c3c68868d9c91fa9e1c3818e4cb8f05736b1ad671a9077"
   },
   {
+   "name": "SpellItemEnchantment",
+   "rows": 2220,
+   "sha256": "730a40dfa21572097b8baae708dd3d2213b1ca0a0fbfaacdc31f7a945cea6ca9"
+  },
+  {
    "name": "SpellLevels",
    "rows": 13085,
    "sha256": "f7a4ee0244a9363e15a2aec0cc69525d7b1e75e11518df920608b285eedd4fc8"
@@ -253,7 +258,7 @@
   "specs": 27,
   "talents": 447,
   "hiddenTalents": 0,
-  "spells": 2342,
+  "spells": 2507,
   "abilityChains": 547,
   "weapons": 2721,
   "weaponsEraFallback": 1612,

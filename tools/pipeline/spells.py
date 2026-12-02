@@ -10,13 +10,15 @@ _RANK_RE = re.compile(r"^Rank (\d+)$")
 
 
 class Seed:
-    __slots__ = ("classes", "sources", "ability_classes", "skill_lines")
+    __slots__ = ("classes", "sources", "ability_classes", "skill_lines", "links", "enchant")
 
     def __init__(self):
         self.classes = set()
         self.sources = set()
         self.ability_classes = set()
         self.skill_lines = {}      # classId -> lowest skill line id
+        self.links = []            # Phase 9: description references followed (C.DESCRIPTION_REF_RE)
+        self.enchant = None        # Phase 9: weapon imbue (effect 360) -> SpellItemEnchantment record
 
 
 def spec_skill_lines(db):
@@ -37,6 +39,42 @@ def spec_skill_lines(db):
 
 def _is_dummy(e):
     return I(e["Effect"]) == C.EFFECT_DUMMY or (I(e["Effect"]) == 6 and I(e["EffectAura"]) == C.AURA_DUMMY)
+
+
+def _scripted(rows):
+    return any(_is_dummy(e) or I(e["Effect"]) == C.EFFECT_WEAPON_IMBUE or
+               (I(e["Effect"]) == 6 and I(e["EffectAura"]) == C.AURA_PERIODIC_DUMMY) for e in rows)
+
+
+def description_links(db, sid, rows):
+    """Phase 9: spell ids referenced by the description that the spell scripts (see C.DESCRIPTION_REF_RE)."""
+    names = db.by_id("SpellName")
+    name = names[str(sid)]["Name_lang"]
+    desc = (db.by_id("Spell").get(str(sid)) or {}).get("Description_lang", "") or ""
+    scripted = _scripted(rows)
+    out = []
+    for m in C.DESCRIPTION_REF_RE.finditer(desc):
+        k = int(m.group(1))
+        if k == sid or k in out or str(k) not in names:
+            continue
+        if scripted or names[str(k)]["Name_lang"].startswith(name):
+            out.append(k)
+    return out
+
+
+def enchant_of(db, rows):
+    """Phase 9: the SpellItemEnchantment of a Forever weapon imbue (effect 360, misc[0] = enchantment id), or None."""
+    for e in rows:
+        if I(e["Effect"]) != C.EFFECT_WEAPON_IMBUE:
+            continue
+        r = db.by_id("SpellItemEnchantment").get(e["EffectMiscValue_0"])
+        if not r:
+            return None
+        procs = [{"type": I(r["Effect_%d" % i]), "spell": I(r["EffectArg_%d" % i]),
+                  "points": I(r["EffectPointsMin_%d" % i])}
+                 for i in range(3) if I(r["Effect_%d" % i]) in C.ENCHANT_SPELL_EFFECTS and I(r["EffectArg_%d" % i])]
+        return {"id": I(r["ID"]), "spells": procs}
+    return None
 
 
 def collect_spells(db, talent_spell_class, report):
@@ -81,8 +119,8 @@ def collect_spells(db, talent_spell_class, report):
     while work:
         sid = work.popleft()
         parent = seeds[sid]
+        kids = []
         for e in effects.get(str(sid), []):
-            kids = []
             t = I(e["EffectTriggerSpell"])
             if t:
                 kids.append(t)
@@ -92,19 +130,25 @@ def collect_spells(db, talent_spell_class, report):
                 j = int(F(e["EffectBasePointsF"]))
                 if str(j) in names and names[str(j)]["Name_lang"].startswith(C.JUDGEMENT_CHILD_PREFIX):
                     kids.append(j)
-            for k in kids:
-                if k == 0 or str(k) not in names:
-                    continue
-                child = seed(k)
-                changed = False
-                if "triggered" not in child.sources:
-                    child.sources.add("triggered")
-                    changed = True
-                if not parent.classes <= child.classes:
-                    child.classes |= parent.classes
-                    changed = True
-                if changed:
-                    work.append(k)
+        # Phase 9: description links and weapon imbue spells of class abilities
+        if "ability" in parent.sources:
+            rows = effects.get(str(sid), [])
+            parent.links = description_links(db, sid, rows)
+            parent.enchant = enchant_of(db, rows)
+            kids += parent.links + [x["spell"] for x in (parent.enchant or {}).get("spells", [])]
+        for k in kids:
+            if k == 0 or str(k) not in names:
+                continue
+            child = seed(k)
+            changed = False
+            if "triggered" not in child.sources:
+                child.sources.add("triggered")
+                changed = True
+            if not parent.classes <= child.classes:
+                child.classes |= parent.classes
+                changed = True
+            if changed:
+                work.append(k)
     return seeds
 
 
@@ -232,6 +276,10 @@ def build_spell(db, sid, seed, icons, report=None):
                        if eq and I(eq["EquippedItemClass"]) >= 0 else None)
     ss = db.by_spell("SpellShapeshift").get(s)
     rec["shapeshiftMask"] = u32(I(ss["ShapeshiftMask_0"])) if ss else 0
+    if seed.links:
+        rec["links"] = list(seed.links)
+    if seed.enchant:
+        rec["enchant"] = seed.enchant
     return rec
 
 

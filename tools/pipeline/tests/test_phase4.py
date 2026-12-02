@@ -21,7 +21,7 @@ class TestPhase4(unittest.TestCase):
             self.assertTrue(all(c["classId"] == f["classId"] for c in f["abilities"]), tok)
             ids |= {s["id"] for s in f["spells"]}
         self.assertEqual(ids, {s["id"] for s in full["spells"]})
-        self.assertEqual(len(full["spells"]), 2342)
+        self.assertEqual(len(full["spells"]), 2507)  # Phase 9: + description links and imbue spells
 
     def test_judgement_closure(self):
         pal = {s["id"]: s for s in load(self.d, "spells/paladin.json")["spells"]}
@@ -32,7 +32,7 @@ class TestPhase4(unittest.TestCase):
         self.assertEqual([(e["effect"], e["base"], e["spCoef"]) for e in jc["effects"]], [(2, 356, 0.429)])
         self.assertIn(20286, pal)  # Judgement of Righteousness
         self.assertNotIn(707, pal)  # Seal of Fury DUMMY base 707 (Immolate) is a number, not a judgement
-        self.assertEqual(load(self.d, "manifest.json")["pipelineVersion"], 4)
+        self.assertEqual(load(self.d, "manifest.json")["pipelineVersion"], 5)
 
 
 if __name__ == "__main__":

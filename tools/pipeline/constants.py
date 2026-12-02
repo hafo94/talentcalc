@@ -3,7 +3,7 @@ import re
 
 BUILD_DEFAULT = "1.60.1.71139"
 ERA_BUILD_DEFAULT = "1.15.9.70576"
-PIPELINE_VERSION = 4
+PIPELINE_VERSION = 5
 
 # (ChrClasses.ID, token, TraitTreeID, ClassMask). Verified against SkillLineXTraitTree + SkillLineAbility.
 CLASS_TREES = [
@@ -66,6 +66,16 @@ EFFECT_DUMMY = 3
 AURA_DUMMY = 4
 JUDGEMENT_PARENT_PREFIXES = ("Seal of ", "Judgement of ")
 JUDGEMENT_CHILD_PREFIX = "Judgement of "
+# Phase 9: server-scripted abilities. A class ability whose effect is DUMMY (Holy Shock, Penance, Light's Vigil, Fire Nova),
+# a periodic dummy (aura 226: Blizzard, Rain of Fire, Consecration, Flamestrike's DoT) or a Forever weapon imbue (effect 360)
+# names the spells it really casts only in its tooltip ($25903s1, $402261d, $16361s2). Those description references are
+# followed and recorded as Spell.links. Other abilities follow only references to a spell of the same name (or a name that
+# starts with it: "Rockbiter Weapon (Passive)").
+EFFECT_WEAPON_IMBUE = 360
+AURA_PERIODIC_DUMMY = 226
+DESCRIPTION_REF_RE = re.compile(r"\$(?:@spell(?:desc|name|icon))?(\d{3,})")
+# SpellItemEnchantment.Effect_i values that cast a spell: 1 COMBAT_SPELL (on hit), 3 EQUIP_SPELL (aura while enchanted).
+ENCHANT_SPELL_EFFECTS = {1, 3}
 
 # ---- Coverage classification (modern aura enum; names uncertain tagged [VERIFY]) ----
 APPLY_AURA_EFFECTS = {6, 35, 65, 119, 128, 129, 143}
