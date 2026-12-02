@@ -57,6 +57,7 @@ export function evaluateDamage(input: DamageInput): DamageResult {
     rotationAbilities: new Set(),
     abilityHooks: input.handlers.flatMap((h) => (h.handler.ability ? [h.handler.ability(h.args)] : [])),
     heal: input.heal ?? DEFAULT_HEAL_SETTINGS,
+    healer: input.rotation.role === "healer", // Phase 9: Holy Shock / Penance heal in a healing rotation
   };
   const pass = (ctx: DamageContext) => {
     const evals = evaluateEntries(input.rotation, ctx);

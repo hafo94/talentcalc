@@ -7,6 +7,9 @@ import type { DamageContext, DamagePart, SourceLine } from "./types";
 
 /** SpellEffect.Effect 10 HEAL, 35 APPLY_AREA_AURA_PARTY (Tranquility, Healing Stream). EffectAura 8 PERIODIC_HEAL, 69 SCHOOL_ABSORB. */
 export const HEAL_EFFECT = 10;
+/** Phase 9: SpellEffect.Effect 67 HEAL_MAX_HEALTH (Lay on Hands: "an amount equal to the Paladin's maximum health"). */
+export const HEAL_MAX_HEALTH_EFFECT = 67;
+const DUMMY = 3;
 export const AREA_AURA_PARTY = 35;
 export const AURA_PERIODIC_HEAL = 8;
 export const AURA_SCHOOL_ABSORB = 69;
@@ -22,22 +25,26 @@ export const PARTY_SIZE = 5;
 export const HEAL_CRIT_BONUS = 0.5;
 /** src: Chain Heal tooltip (Forever): "Each jump is 50% as effective as the previous target." */
 export const CHAIN_HEAL_JUMP_FACTOR = 0.5;
-/** Server-scripted heals whose amount is not in the class data (DUMMY effects; the heal spells are not exported, L37). */
-export const SCRIPTED_HEALS: ReadonlySet<string> = new Set([
-  "Holy Shock",
-  "Penance",
-  "Prayer of Mending",
-  "Lay on Hands",
-  "Light's Vigil",
-  "Earth Shield",
-  "Lifebloom",
-]);
+/**
+ * Phase 9: no server-scripted heal is left unmodeled. Holy Shock, Penance and Light's Vigil heal through Spell.links
+ * (scripted.ts), Prayer of Mending and Lay on Hands below. Earth Shield and Lifebloom (SoD rune spells with a level-scaled
+ * "$healpower" formula) are not learnable in Forever: no ability chain and no talent in the class data. Kept for names.
+ */
+export const SCRIPTED_HEALS: ReadonlySet<string> = new Set(["Earth Shield", "Lifebloom"]);
+/**
+ * src: Prayer of Mending tooltip (Forever, 401859): "heals them for ${($m1+($bh*$bc))*$<mult>} ... Jumps up to $s2 times":
+ * effect 0 (DUMMY) holds the heal and its coefficient, effect 1 the charges (5). Each charge heals once (the aura 401877
+ * stacks to 5) [VERIFY Q91]. All heals are counted at the cast (the bounces follow damage taken).
+ */
+export const MENDING_CHARGES_EFFECT = 1;
 
 /** Heal parts of a spell's effects: does the spell heal or absorb? */
 export function healsOf(spell: Spell): boolean {
   return spell.effects.some(
     (e) =>
       e.effect === HEAL_EFFECT ||
+      e.effect === HEAL_MAX_HEALTH_EFFECT ||
+      (spell.name === "Prayer of Mending" && e.effect === DUMMY && e.index === 0 && (e.spCoef ?? 0) > 0) ||
       ((e.effect === APPLY_AURA || e.effect === AREA_AURA_PARTY) && e.aura === AURA_PERIODIC_HEAL) ||
       (e.effect === APPLY_AURA && e.aura === AURA_SCHOOL_ABSORB && allyTarget(e)),
   );
@@ -125,6 +132,45 @@ export function healParts(a: HealArgs): DamagePart[] {
   };
   const effects = [...spell.effects].sort((x, y) => x.index - y.index);
   for (const e of effects) {
+    if (e.effect === HEAL_MAX_HEALTH_EFFECT) {
+      // Phase 9: Lay on Hands heals the caster's maximum health; no bonus healing, no crit, no healing mods [VERIFY Q92]
+      const value = ctx.stats.health.value;
+      lines.push({
+        label: spell.name,
+        kind: "rule",
+        text: "heals your maximum health (no crit) [VERIFY Q92]",
+      });
+      parts.push({
+        label: spell.name,
+        kind: "direct",
+        perHit: value,
+        count: 1,
+        chances: { land: 100, crit: 0, critBonus: HEAL_CRIT_BONUS },
+        critMultiplier: 1,
+        range: [value, value],
+        heal: true,
+      });
+      continue;
+    }
+    if (a.key === "Prayer of Mending" && e.effect === DUMMY && e.index === 0) {
+      const charges = effects.find((x) => x.index === MENDING_CHARGES_EFFECT)?.base ?? 1;
+      const n = Math.max(1, Math.min(charges, Math.round(ctx.heal.mendingHeals ?? charges)));
+      const k = mult * mods.mult(OP.DAMAGE);
+      const base = a.effectValue(spell, e, ctx.level, mods);
+      const spPart = sp(e, false);
+      lines.push({ label: spell.name, kind: "rule", text: `${n} of ${charges} charges heal [VERIFY Q91]` });
+      parts.push({
+        label: spell.name,
+        kind: "direct",
+        perHit: (base + spPart) * k,
+        count: n,
+        chances,
+        critMultiplier: critMult,
+        range: [(base + spPart) * k, (base + spPart) * k],
+        heal: true,
+      });
+      continue;
+    }
     if (e.effect === HEAL_EFFECT) {
       let base = a.effectValue(spell, e, ctx.level, mods);
       let spPart = sp(e, false);

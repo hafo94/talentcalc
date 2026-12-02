@@ -11,7 +11,6 @@ import {
   ENERGY_PER_SECOND,
   RAGE_PER_DAMAGE_FACTOR,
   SEAL_OF_COMMAND_PPM,
-  WINDFURY,
   primarySchool,
   rageConversion,
   schoolsOf,
@@ -167,6 +166,7 @@ export class Fight implements ConditionState {
   private readonly deepWoundsSlot: number;
   private readonly prefix: string;
   private flurryCharges = 0;
+  private windfuryReady = 0; // Phase 9: Windfury Weapon internal cooldown
   private shadowTranceUntil = -1;
   private isbUntil = -1;
   // stats
@@ -912,12 +912,25 @@ export class Fight implements ConditionState {
     if (crit && pr.deepWoundsPct > 0) this.deepWounds();
     if (pr.unbridledWrathPct > 0 && this.rng() * 100 < pr.unbridledWrathPct) this.gain(1, "Unbridled Wrath");
     if (crit && pr.critBuff && this.rng() * 100 < pr.critBuff.chance) this.applyBuff(pr.critBuff.buff);
-    if (slot !== "mainHand" || extra) return;
+    if (slot !== "mainHand") return;
     const st = this.state();
+    // Phase 9: Flametongue/Frostbrand on every landed main-hand hit (extra attacks too), specials per the data
+    const ip = st.imbueProc;
+    if (ip && (white || ip.specials) && this.rng() * 100 < ip.chance) {
+      this.count(ip.ability.key, ip.ability.schoolMask).casts++;
+      for (const p of ip.ability.parts) if (p.kind === "direct") this.direct(ip.ability, p, ip.ability.key);
+    }
+    if (extra) return;
     if (pr.extraAttackPct > 0 && this.rng() * 100 < pr.extraAttackPct) this.whiteSwing(0, st, true, false);
+    // Phase 9: Windfury Weapon from the data: auto attacks and melee specials, internal cooldown
+    const wf = st.windfuryProc;
+    if (st.windfury && wf && (white || wf.specials) && this.t >= this.windfuryReady - EPS) {
+      if (this.rng() * 100 < wf.chance) {
+        this.windfuryReady = this.t + wf.icdSec;
+        for (let k = 0; k < wf.attacks; k++) this.whiteSwing(0, st, true, true);
+      }
+    }
     if (!white) return;
-    if (st.windfury && this.rng() * 100 < WINDFURY.chance)
-      for (let k = 0; k < WINDFURY.attacks; k++) this.whiteSwing(0, st, true, true);
     if (st.sealOfCommand) {
       const speed = st.ctx.stats.weapons.mainHand?.speed ?? 0;
       if (this.rng() * 60 < SEAL_OF_COMMAND_PPM * speed) {

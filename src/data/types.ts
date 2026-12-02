@@ -395,6 +395,10 @@ export interface Spell {
   effects: SpellEffect[];
   equipped: EquippedRequirement | null;
   shapeshiftMask: number;
+  /** Phase 9 (pipeline v5): spells the description references and the spell scripts (Holy Shock -> its heal and damage spells). */
+  links?: number[];
+  /** Phase 9: a Forever weapon imbue (effect 360): its SpellItemEnchantment and the spells it casts (1 on hit, 3 while enchanted). */
+  enchant?: { id: number; spells: { type: number; spell: number; points: number }[] };
 }
 export interface AbilityChain {
   classId: number;

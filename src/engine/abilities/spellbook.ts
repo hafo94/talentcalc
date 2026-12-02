@@ -41,7 +41,10 @@ export function learn(
     .sort(
       (a, b) => (a.levels?.base ?? 0) - (b.levels?.base ?? 0) || (a.rank ?? 0) - (b.rank ?? 0) || a.id - b.id,
     );
-  const spell = candidates[candidates.length - 1];
+  // Phase 9: a legacy passive rank in the chain (Lightning Mastery 16582, Classic's passive talent) never replaces the
+  // talent's active spell (16166)
+  const active = candidates.filter((s) => !s.passive);
+  const spell = (active.length ? active : candidates)[(active.length ? active : candidates).length - 1];
   if (!spell) return { reason: ids.length ? `not learned at level ${level}` : `unknown ability ${name}` };
   return { spell, talent: taken ?? null };
 }

@@ -5,3 +5,4 @@ export * from "./evaluate";
 export * from "./prepare";
 export * from "./conditions";
 export * from "./catalog";
+export * from "./relevance";

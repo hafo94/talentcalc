@@ -1,4 +1,5 @@
 import type { School, SpecRotation, Spell } from "@/data/types";
+import { isImbue } from "@/engine/abilities";
 import type { Prepared } from "@/engine/rotation";
 import type { EquippedWeapons, RankedTalent } from "@/engine/stats";
 import type { BuffDef } from "./model";
@@ -126,8 +127,11 @@ export function activeProcs(
   const seal = prepared.selfBuffs.find((s) => s.name === "Seal of Command");
   const sealOfCommand = triggerOf(seal, book) ?? null;
   if (sealOfCommand) labels.push("Seal of Command: 7 procs per minute on main-hand swings");
-  const windfury = rotation.melee && prepared.selfBuffs.some((s) => s.name === "Windfury Weapon");
-  if (windfury) labels.push("Windfury Weapon: 20% chance of 2 extra attacks");
+  // Phase 9: weapon imbues from the data (chance, internal cooldown, procs on specials: imbues.ts)
+  const imbue = rotation.melee ? prepared.selfBuffs.find(isImbue) : undefined;
+  const windfury = imbue !== undefined;
+  if (imbue)
+    labels.push(`${imbue.name}: procs on main-hand hits (chance and internal cooldown from the data)`);
 
   return {
     ignitePct: pct(TALENT.IGNITE, 0, "rolling Ignite"),

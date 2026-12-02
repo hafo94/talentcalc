@@ -1,5 +1,5 @@
 import type { ClassToken, RotationsFile, SpecRotation, Spell, Talent } from "@/data/types";
-import { learn, type Spellbook } from "@/engine/abilities";
+import { isImbue, learn, type Spellbook } from "@/engine/abilities";
 import { mapAura, type RankedTalent, type SourcedEffect } from "@/engine/stats";
 
 const TARGET_CASTER = 1;
@@ -26,7 +26,11 @@ export function pickRotation(
   return pick;
 }
 
-/** Learned spells of the rotation's self-buffs and `buff: true` entries (Slice and Dice). */
+/**
+ * Learned spells of the rotation's self-buffs and `buff: true` entries (Slice and Dice). Phase 9: one weapon imbue
+ * (effect 360, applied before the fight): an imbue entry of the rotation replaces the self-buff imbue (Windfury Weapon of
+ * the Enhancement default), and only the first imbue entry counts (shamans have one weapon).
+ */
 export function selfBuffSpells(
   book: Spellbook,
   rotation: SpecRotation,
@@ -34,11 +38,14 @@ export function selfBuffSpells(
   talents: readonly RankedTalent[],
   classTalents: readonly Talent[],
 ): Spell[] {
-  const names = [...rotation.selfBuffs, ...rotation.entries.filter((e) => e.buff).map((e) => e.ability)];
-  return names.flatMap((n) => {
+  const learned = (n: string) => {
     const l = learn(book, n, level, talents, classTalents);
     return "spell" in l ? [l.spell] : [];
-  });
+  };
+  const own = rotation.selfBuffs.flatMap(learned);
+  const entries = rotation.entries.filter((e) => e.buff && !e.off).flatMap((e) => learned(e.ability));
+  const imbue = entries.find(isImbue) ?? own.find(isImbue);
+  return [...own, ...entries].filter((s) => !isImbue(s) || s === imbue);
 }
 
 /**

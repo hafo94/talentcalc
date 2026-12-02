@@ -75,8 +75,11 @@ describe("every rotation with its spec at max rank", () => {
       const out = r.role === "healer" ? rot.effectiveHps : rot.dps;
       expect(Number.isFinite(out) && out > 0).toBe(true);
       for (const c of rot.casts) expect(Number.isFinite(c.dps) && c.perMinute >= 0).toBe(true);
+      // Phase 9: Holy Shock (Holy talent) in the Retribution default is skipped without the talent
       const expected = (reason: string) =>
-        reason.endsWith("is the builder") || reason.endsWith("simulation only");
+        reason.endsWith("is the builder") ||
+        reason.endsWith("simulation only") ||
+        reason === "needs the talent Holy Shock";
       if (r.tier === 1) expect(rot.skipped.filter((s) => !expected(s.reason))).toEqual([]);
     });
   }

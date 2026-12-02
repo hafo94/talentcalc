@@ -1,7 +1,12 @@
 import type { RotationEntry, SpecRotation, Spell } from "@/data/types";
 import {
+  effectValue,
   evaluateAbility,
   evaluateWhite,
+  imbueOf,
+  isImbue,
+  procChance,
+  type Imbue,
   type AbilityEval,
   type AbilityResult,
   type DamageContext,
@@ -12,7 +17,6 @@ import {
   ENERGY_PER_SECOND,
   RAGE_PER_DAMAGE_FACTOR,
   SEAL_OF_COMMAND_PPM,
-  WINDFURY,
   rageConversion,
 } from "@/engine/combat";
 import { simOnlyReason } from "./conditions";
@@ -121,6 +125,10 @@ export function runRotation(input: RotationInput): RotationResult {
     }
     if (entry.requires && !available.has(entry.requires)) {
       skipped.push({ ability: entry.ability, reason: `needs ${entry.requires}` });
+      continue;
+    }
+    if (entry.buff && isImbue(ability.spell)) {
+      skipped.push({ ability: entry.ability, reason: "weapon imbue: applied before the fight" });
       continue;
     }
     if (entry.kind === "builder") {
@@ -242,16 +250,8 @@ export function runRotation(input: RotationInput): RotationResult {
 
   const soc = ctx.selfBuffs.find((s) => s.name === "Seal of Command");
   if (soc && white.mainHand) procLine(soc, white.mainHand, casts, ctx);
-  // Windfury Weapon: extra main-hand attacks with bonus attack power
-  const wf = ctx.selfBuffs.some((s) => s.name === "Windfury Weapon");
-  const wfWhite = wf && white.mainHand ? evaluateWhite(ctx, "mainHand", WINDFURY.attackPower) : null;
-  if (wfWhite && white.mainHand) {
-    const procs = (white.mainHand.swingsPerMinute * white.mainHand.white.hitChance * WINDFURY.chance) / 10000;
-    extras.push({
-      label: "Windfury Weapon",
-      dps: (procs * WINDFURY.attacks * wfWhite.expectedPerSwing) / MINUTE,
-    });
-  }
+  // Phase 9: weapon imbues from the data (Windfury extra attacks, Flametongue/Frostbrand procs)
+  if (white.mainHand) imbueLines(imbueOfCtx(ctx), white.mainHand, casts, extras, ctx);
   for (const fx of effects) if (fx.extraDps) extras.push({ label: fx.label, dps: fx.extraDps });
 
   const whiteDps = Object.values(white).reduce((s, w) => s + (w?.dps ?? 0), 0);
@@ -336,6 +336,71 @@ function procLine(seal: Spell, mh: WhiteLine, casts: CastLine[], ctx: DamageCont
   const speed = ctx.stats.weapons.mainHand?.speed ?? 0;
   const perMinute =
     mh.swingsPerMinute * (mh.white.hitChance / 100) * ((SEAL_OF_COMMAND_PPM * speed) / MINUTE);
+  const dmg = perMinute * a.expected;
+  casts.push({
+    key: a.key,
+    entry: null,
+    ability: a,
+    perMinute,
+    damagePerMinute: dmg,
+    dps: dmg / MINUTE,
+    limit: "procs",
+    healingPerMinute: 0,
+    hps: 0,
+  });
+}
+
+/** The rotation's weapon imbue (imbues.ts) in a damage context. */
+export function imbueOfCtx(ctx: DamageContext): Imbue | null {
+  return imbueOf(
+    ctx.selfBuffs,
+    ctx.book.spells,
+    ctx.mods,
+    ctx.book.classSet,
+    ctx.stats.weapons.mainHand?.speed ?? 0,
+    effectValue,
+    ctx.level,
+  );
+}
+
+/** src: Windfury proc rate with an internal cooldown c: attempts at rate r per s with chance p give r p / (1 + r p c). */
+export const procRateWithCooldown = (attemptsPerSec: number, chance: number, icdSec: number): number =>
+  (attemptsPerSec * chance) / (1 + attemptsPerSec * chance * icdSec);
+
+/**
+ * Phase 9 (section 4.3): Windfury Weapon procs on landed main-hand auto attacks and melee specials (data: ProcTypeMask
+ * 0x14) with an internal cooldown; its extra attacks cannot proc it. Flametongue/Frostbrand procs on every landed
+ * main-hand hit, extra attacks included.
+ */
+function imbueLines(
+  im: Imbue | null,
+  mh: WhiteLine,
+  casts: CastLine[],
+  extras: { label: string; dps: number }[],
+  ctx: DamageContext,
+): void {
+  if (!im) return;
+  const specials = casts
+    .filter((c) => c.ability.kind === "melee" && c.ability.slot === "mainHand")
+    .reduce((s, c) => s + c.perMinute * (c.ability.hitChance / 100), 0);
+  const whiteHits = (mh.swingsPerMinute * mh.white.hitChance) / 100;
+  let extraHits = 0;
+  const wf = im.windfury;
+  if (wf) {
+    const wfWhite = evaluateWhite(ctx, "mainHand", wf.attackPower);
+    const attempts = (whiteHits + (wf.specials ? specials : 0)) / MINUTE;
+    const procs = procRateWithCooldown(attempts, wf.chance / 100, wf.icdSec) * MINUTE;
+    if (wfWhite) {
+      extras.push({ label: im.spell.name, dps: (procs * wf.attacks * wfWhite.expectedPerSwing) / MINUTE });
+      extraHits = (procs * wf.attacks * wfWhite.hitChance) / 100;
+    }
+  }
+  const p = im.proc;
+  if (!p) return;
+  const a = evaluateAbility({ ability: p.name, kind: "cooldown" }, ctx, p.spell);
+  if (!a.available) return;
+  const hits = whiteHits + extraHits + (p.specials ? specials : 0);
+  const perMinute = (hits * procChance(p, ctx.stats.weapons.mainHand?.speed ?? 0)) / 100;
   const dmg = perMinute * a.expected;
   casts.push({
     key: a.key,

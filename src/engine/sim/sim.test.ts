@@ -8,7 +8,7 @@ import { DEFAULT_SIM_CONFIG, type SimConfig } from "./types";
 import { Fight } from "./engine";
 import { buildModel } from "./model";
 import { createRng, iterationSeed } from "./rng";
-import { runSim, summarize } from "./run";
+import { runDpsSamples, runSim, summarize } from "./run";
 
 const REAPER = { mainHand: weapon(12784) };
 const DUAL = { mainHand: weapon(18832), offHand: weapon(19352) };
@@ -315,6 +315,23 @@ describe("mechanics (section 4.4)", () => {
 
 describe("Phase 8: healing in the simulator (section 8.4)", () => {
   // Heal casts sample the evaluator's heal parts (crit roll, uniform range); HoTs tick per target; overheal is a factor.
+  // Phase 9: the Phase 8 entries of the three healer rotations that changed (the new defaults: section 8.4 of the Phase 9 plan)
+  const P8: Record<string, RotationEntry[]> = {
+    "priest-holy": [
+      { ability: "Inner Focus", kind: "burst" },
+      { ability: "Renew", kind: "maintain", everySec: 5 },
+      { ability: "Greater Heal", kind: "filler" },
+    ],
+    "priest-discipline": [
+      { ability: "Inner Focus", kind: "burst" },
+      { ability: "Power Word: Shield", kind: "maintain", everySec: 5 },
+      { ability: "Flash Heal", kind: "filler" },
+    ],
+    "paladin-holy": [
+      { ability: "Divine Favor", kind: "burst" },
+      { ability: "Holy Light", kind: "filler" },
+    ],
+  };
   const HEALERS: [ClassToken, number, string, string][] = [
     ["priest", 1, "priest-holy", "HUMAN"],
     ["priest", 0, "priest-discipline", "HUMAN"],
@@ -329,6 +346,7 @@ describe("Phase 8: healing in the simulator (section 8.4)", () => {
         race,
         talents: maxed(token, spec),
         rotation: id,
+        ...(P8[id] ? { entries: P8[id] } : {}),
         bonus: { healing: 300 },
       };
       const analytical = runDamage(s).result.rotation.effectiveHps;
@@ -353,4 +371,100 @@ describe("Phase 8: healing in the simulator (section 8.4)", () => {
     const m = buildModel(simInput({ ...s, bonus: { healing: 300, mp5: 50 } }));
     expect(m.mp5PerSec).toBe(10);
   });
+});
+
+describe("Phase 9: scripted heals, imbues and the Shaman audit in the simulator (section 8.4)", () => {
+  const ENH: SimScenario = {
+    classToken: "shaman",
+    race: "ORC",
+    talents: maxed("shaman", 1),
+    weapons: REAPER,
+    rotation: "shaman-enhancement",
+    // the default without its burst (Rage of the Farseer is simulation only)
+    entries: [
+      { ability: "Stormstrike", kind: "cooldown" },
+      { ability: "Flame Shock", kind: "dot" },
+      { ability: "Earth Shock", kind: "cooldown" },
+    ],
+  };
+  it("S9-1 Enhancement (Windfury from the data, Maelstrom, Stormstrike debuff): simulated DPS within 3% of analytical", () => {
+    const analytical = runDamage(ENH).result.rotation.dps;
+    const r = sim(ENH, { iterations: 300 });
+    expect(Math.abs(r.dps.mean / analytical - 1)).toBeLessThan(0.03);
+    // Windfury: about 2 attacks per analytical proc (internal cooldown 1.5 s, procs on Stormstrike too)
+    expect(source(r, "Windfury Weapon").casts).toBeGreaterThan(0);
+  });
+  it("S9-2 Thundering Strikes 5/5 raises simulated DPS (paired seeds)", () => {
+    const without = { ...ENH, talents: { ...maxed("shaman", 1), "Thundering Strikes": 0 } };
+    delete (without.talents as Record<string, number>)["Thundering Strikes"];
+    const a = runDpsSamples(simInput(ENH), cfg({ iterations: 200 }));
+    const b = runDpsSamples(simInput(without), cfg({ iterations: 200 }));
+    const diff = Array.from(a, (x, i) => x - b[i]!).reduce((s, x) => s + x, 0) / a.length;
+    expect(diff).toBeGreaterThan(10);
+  });
+  const HEALS: [string, ClassToken, number, string, string, RotationEntry[]][] = [
+    [
+      "Holy Shock + Flash of Light",
+      "paladin",
+      0,
+      "paladin-holy",
+      "HUMAN",
+      [
+        { ability: "Holy Shock", kind: "cooldown" },
+        { ability: "Flash of Light", kind: "filler" },
+      ],
+    ],
+    [
+      "Penance + Flash Heal",
+      "priest",
+      0,
+      "priest-discipline",
+      "HUMAN",
+      [
+        { ability: "Penance", kind: "cooldown" },
+        { ability: "Flash Heal", kind: "filler" },
+      ],
+    ],
+    [
+      "Prayer of Mending + Flash Heal",
+      "priest",
+      1,
+      "priest-holy",
+      "HUMAN",
+      [
+        { ability: "Prayer of Mending", kind: "cooldown" },
+        { ability: "Flash Heal", kind: "filler" },
+      ],
+    ],
+  ];
+  for (const [label, token, spec, id, race, entries] of HEALS)
+    it(`S9-H ${label}: simulated HPS within 3% of analytical (unlimited mana, 200 x 180 s)`, () => {
+      const s: SimScenario = {
+        classToken: token,
+        race,
+        talents: maxed(token, spec),
+        rotation: id,
+        entries,
+        bonus: { healing: 300 },
+      };
+      const analytical = runDamage(s).result.rotation.effectiveHps;
+      const r = sim(s, { iterations: 200 });
+      expect(Math.abs(r.hps.mean / analytical - 1)).toBeLessThan(0.03);
+    });
+  for (const [token, spec, id] of [
+    ["priest", 1, "priest-holy"],
+    ["priest", 0, "priest-discipline"],
+    ["paladin", 0, "paladin-holy"],
+  ] as const)
+    it(`S9-D ${id} default: within 5% (cooldowns drift behind 2.5 s casts in the simulator, CALC_MODEL section 6)`, () => {
+      const s: SimScenario = {
+        classToken: token,
+        race: "HUMAN",
+        talents: maxed(token, spec),
+        rotation: id,
+        bonus: { healing: 300 },
+      };
+      const analytical = runDamage(s).result.rotation.effectiveHps;
+      expect(Math.abs(sim(s, { iterations: 200 }).hps.mean / analytical - 1)).toBeLessThan(0.05);
+    });
 });

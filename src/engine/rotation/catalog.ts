@@ -7,7 +7,7 @@ import type {
   Spell,
   Talent,
 } from "@/data/types";
-import { healsOf } from "@/engine/abilities";
+import { healsOf, isImbue, scriptedCast, type Spellbook } from "@/engine/abilities";
 import { selfApplied } from "./selfBuffs";
 
 /** One ability the rotation editor offers. `id` is its stable URL key (section 5.2). */
@@ -57,6 +57,8 @@ export function suggestKind(s: Spell): RotationEntryKind {
   if (s.effects.some((e) => (e.pointsPerCombo ?? 0) !== 0)) return "finisher";
   if (s.effects.some((e) => e.effect === 30 && e.misc[0] === COMBO_POINTS)) return "builder";
   // Phase 8: a heal-only HoT keeps one target like a DoT; other heals are fillers or cooldowns
+  // Phase 9: Lay on Hands (HEAL_MAX_HEALTH, 20 min cooldown) is a once-per-fight emergency heal: simulation only
+  if (s.effects.some((e) => e.effect === 67)) return "burst";
   if (!direct && !periodic && healsOf(s)) {
     if (!s.effects.some((e) => e.effect === 10 || e.aura === 69)) return "dot";
     return s.cooldownMs > 0 || s.categoryCooldownMs > 0 ? "cooldown" : "filler";
@@ -79,6 +81,7 @@ export function abilityCatalog(
   token: ClassToken,
 ): CatalogAbility[] {
   const spells = new Map(file.spells.map((s) => [s.id, s]));
+  const book: Spellbook = { classSet: 0, baseMana: 0, spells, chains: new Map() };
   const defaults = new Map<string, RotationEntry>();
   for (const r of rotations.rotations.filter((x) => x.class === token))
     for (const e of r.entries) if (!defaults.has(e.ability)) defaults.set(e.ability, e);
@@ -86,9 +89,28 @@ export function abilityCatalog(
   const add = (name: string, id: number, top: Spell | undefined, talent: string | null) => {
     if (!top || out.has(name)) return;
     // Phase 8: heals and absorbs are offered too (hybrids, Prayer of Healing, Chain Heal ...)
-    if (!defaults.has(name) && (top.passive || (!damaging(top, spells) && !burst(top) && !healsOf(top))))
+    // Phase 9: weapon imbues (applied before the fight) and scripted abilities (Holy Shock, Penance, Blizzard)
+    const imbue = isImbue(top);
+    const linked = scriptedCast(book, top, false) ?? scriptedCast(book, top, true);
+    if (
+      !defaults.has(name) &&
+      !imbue &&
+      !linked &&
+      (top.passive || (!damaging(top, spells) && !burst(top) && !healsOf(top)))
+    )
       return;
-    const entry = defaults.get(name) ?? { ability: name, kind: suggestKind(top) };
+    const entry =
+      defaults.get(name) ??
+      (imbue
+        ? { ability: name, kind: "maintain" as const, buff: true as const }
+        : {
+            ability: name,
+            kind: linked
+              ? top.cooldownMs > 0 || top.categoryCooldownMs > 0
+                ? "cooldown"
+                : "filler"
+              : suggestKind(top),
+          });
     out.set(name, { name, id, icon: top.icon, talent, entry: structuredClone(entry) });
   };
   for (const c of file.abilities) {

@@ -2,6 +2,8 @@ import type { AttackSlot, ClassToken, RotationEntry, SpecRotation, Spell } from 
 import {
   DEFAULT_HEAL_SETTINGS,
   evaluateAbility,
+  isImbue,
+  procChance,
   evaluateWhite,
   learn,
   weaponInfo,
@@ -10,9 +12,9 @@ import {
   type DamageContext,
   type PowerKind,
   type WhiteResult,
+  type WindfuryImbue,
 } from "@/engine/abilities";
-import { WINDFURY } from "@/engine/combat";
-import { evaluateDamage, prepareDamage, selfApplied, type Prepared } from "@/engine/rotation";
+import { evaluateDamage, imbueOfCtx, prepareDamage, selfApplied, type Prepared } from "@/engine/rotation";
 import { evaluateTarget, mapAura, type RankedTalent } from "@/engine/stats";
 import { activeProcs, SIM_PROC_TALENTS, type ActiveProcs } from "./procs";
 import type { SimInput } from "./types";
@@ -59,7 +61,9 @@ export interface StateEval {
   finisherAt(entryIndex: number, cp: number): AbilityEval;
   white: Record<AttackSlot, WhiteResult | null>;
   whiteSpread: Record<AttackSlot, number>; // half range of a normal white hit (uniform weapon roll)
-  windfury: WhiteResult | null;
+  windfury: WhiteResult | null; // the extra attack with the imbue's attack power
+  windfuryProc: WindfuryImbue | null; // Phase 9: chance, internal cooldown, attacks (imbues.ts)
+  imbueProc: { ability: AbilityResult; chance: number; specials: boolean } | null; // Phase 9: Flametongue/Frostbrand
   sealOfCommand: AbilityResult | null;
   extraDps: { label: string; dps: number }[]; // averaged handlers (expected values)
   ragePerSec: number; // averaged handlers (Dual Wield Specialization)
@@ -156,9 +160,11 @@ export function buffDef(index: number, spell: Spell, book: Prepared["book"], nam
   };
 }
 
-const noBuffFlags = (r: SpecRotation): SpecRotation => ({
+/** Buff finishers are dynamic in the simulator; weapon imbues (Phase 9) stay applied before the fight. */
+const noBuffFlags = (r: SpecRotation, imbue: (name: string) => boolean): SpecRotation => ({
   ...r,
   entries: r.entries.map((e) => {
+    if (imbue(e.ability)) return e;
     const rest = { ...e };
     delete rest.buff;
     return rest;
@@ -174,7 +180,13 @@ export function buildModel(input: SimInput): SimModel {
   const { prepare, rotation } = input;
   const level = prepare.level;
   // Buff finishers (Slice and Dice) are dynamic in the simulator: prepareDamage must not apply them permanently.
-  const prepRotation = noBuffFlags(rotation);
+  const chainTop = (name: string) => {
+    const c = prepare.spells.abilities.find((x) => x.name === name);
+    const id = c?.ranks[c.ranks.length - 1];
+    return id === undefined ? undefined : prepare.spells.spells.find((s) => s.id === id);
+  };
+  const imbueEntry = (name: string) => isImbue(chainTop(name));
+  const prepRotation = noBuffFlags(rotation, imbueEntry);
   const prepared = prepareDamage({ ...prepare, rotation: prepRotation });
   const book = prepared.book;
   const talents: readonly RankedTalent[] = prepare.talents;
@@ -200,7 +212,8 @@ export function buildModel(input: SimInput): SimModel {
     procs.combustion.buff = combustion;
   }
   const entries: SimEntry[] = rotation.entries.map((entry, index) => {
-    const spell = entry.kind === "burst" || entry.buff ? learned(entry.ability) : null;
+    const spell =
+      (entry.kind === "burst" || entry.buff) && !imbueEntry(entry.ability) ? learned(entry.ability) : null;
     return {
       index,
       entry,
@@ -208,7 +221,7 @@ export function buildModel(input: SimInput): SimModel {
       requires: entry.requires ? rotation.entries.findIndex((e) => e.ability === entry.requires) : -1,
       talentOk: !entry.requiresTalent || rank(entry.requiresTalent) > 0,
       explicitAuraLeft: (entry.conditions ?? []).some((c) => c.type === "auraLeft"),
-      skip: false,
+      skip: entry.buff === true && imbueEntry(entry.ability), // Phase 9: an imbue is applied before the fight
     };
   });
   if (procs.clearcasting) procs.clearcasting.buff = addBuff(procs.clearcasting.spell);
@@ -252,6 +265,12 @@ export function buildModel(input: SimInput): SimModel {
       return w && res && w.perSwing > 0 ? (w.spread * res.normalHit) / w.perSwing : 0;
     };
     const finishers = new Map<string, AbilityEval>();
+    // Phase 9: weapon imbue from the data (imbues.ts)
+    const im = melee ? imbueOfCtx(ctx) : null;
+    const procA =
+      im?.proc && white.mainHand
+        ? evaluateAbility({ ability: im.proc.name, kind: "cooldown" }, ctx, im.proc.spell)
+        : null;
     const soc = procs.sealOfCommand
       ? evaluateAbility({ ability: "Seal of Command (proc)", kind: "cooldown" }, ctx, procs.sealOfCommand)
       : null;
@@ -271,7 +290,16 @@ export function buildModel(input: SimInput): SimModel {
       white,
       whiteSpread: { mainHand: spread("mainHand"), offHand: spread("offHand"), ranged: spread("ranged") },
       windfury:
-        procs.windfury && white.mainHand ? evaluateWhite(ctx, "mainHand", WINDFURY.attackPower) : null,
+        im?.windfury && white.mainHand ? evaluateWhite(ctx, "mainHand", im.windfury.attackPower) : null,
+      windfuryProc: im?.windfury ?? null,
+      imbueProc:
+        im?.proc && procA && procA.available
+          ? {
+              ability: procA,
+              chance: procChance(im.proc, ctx.stats.weapons.mainHand?.speed ?? 0),
+              specials: im.proc.specials,
+            }
+          : null,
       sealOfCommand: soc && soc.available ? soc : null,
       extraDps: r.effects.filter((e) => e.extraDps).map((e) => ({ label: e.label, dps: e.extraDps! })),
       ragePerSec: r.effects.reduce((a, e) => a + (e.ragePerMinute ?? 0), 0) / 60,
@@ -281,7 +309,7 @@ export function buildModel(input: SimInput): SimModel {
   const base = build([], "");
   cache.set("", base);
   const builder = entries.find((e) => e.entry.kind === "builder" && base.abilities[e.index]!.available);
-  for (const e of entries) e.skip = e.entry.kind === "builder" && e !== builder;
+  for (const e of entries) e.skip ||= e.entry.kind === "builder" && e !== builder;
   const first = base.abilities.find((a): a is AbilityResult => a.available && a.power !== null);
   const power: PowerKind | null =
     first?.power ?? (prepared.stats.mana && prepared.stats.mana.value > 0 ? "mana" : null);

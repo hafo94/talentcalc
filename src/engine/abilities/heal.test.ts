@@ -94,14 +94,16 @@ describe("heal goldens: no talents, 300 bonus healing, level 60 (hit = base + co
     expect(d.ability("Prayer of Healing").healTargets).toBe(5);
     expect(d.ability("Greater Heal").healTargets).toBe(1);
     expect(d.ability("Greater Heal").effectiveHeal).toBe(d.ability("Greater Heal").expectedHeal);
+    // Phase 9: Holy Shock heals through Spell.links; Lifebloom is not learnable in Forever (no ability chain, no talent)
     const p = runDamage({
-      classToken: "paladin",
-      race: "HUMAN",
-      talents: maxSpec("paladin", 0),
-      entries: [E("Holy Shock")],
+      classToken: "druid",
+      race: "TAUREN",
+      talents: maxSpec("druid", 2),
+      rotation: "druid-restoration",
+      entries: [E("Lifebloom")],
     });
-    const hs = p.result.abilities[0]!;
-    expect(hs.available ? "" : hs.reason).toMatch(/server-scripted heal/);
+    const lb = p.result.abilities[0]!;
+    expect(lb.available ? "" : lb.reason).toBe("unknown ability Lifebloom");
   });
 });
 

@@ -17,6 +17,12 @@ describe("Phase 8 mana model (section 4.3)", () => {
       race: "HUMAN",
       talents: maxSpec("priest", 1),
       rotation: "priest-holy",
+      // Phase 9: the Phase 8 Holy rotation (the default now starts with Prayer of Mending)
+      entries: [
+        { ability: "Inner Focus", kind: "burst" },
+        { ability: "Renew", kind: "maintain", everySec: 5 },
+        { ability: "Greater Heal", kind: "filler" },
+      ],
       bonus: { healing: 300 },
     });
     const m = d.result.rotation.mana!;

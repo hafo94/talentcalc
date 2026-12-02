@@ -21,6 +21,8 @@ import {
   type RollChances,
 } from "@/engine/combat";
 import { SCRIPTED_HEALS, healParts } from "./heal";
+import { imbueOf } from "./imbues";
+import { scriptedCast } from "./scripted";
 import { OP, collectMods, type ModTotals } from "./mods";
 import { learn } from "./spellbook";
 import type {
@@ -244,6 +246,25 @@ export const SCRIPTS: Readonly<Record<string, Script>> = {
       };
     },
   },
+  // Phase 9: Flametongue Weapon: proc points / 100 x weapon speed on top of Flametongue Attack (imbues.ts) [VERIFY Q93]
+  "Flametongue Weapon (proc)": {
+    directBonus: ({ ctx }) => {
+      const speed = ctx.stats.weapons.mainHand?.speed ?? 0;
+      const im = imbueOf(
+        ctx.selfBuffs,
+        ctx.book.spells,
+        ctx.mods,
+        ctx.book.classSet,
+        speed,
+        effectValue,
+        ctx.level,
+      );
+      const v = im?.proc?.bonus ?? 0;
+      return v > 0
+        ? { value: v, text: `${r1(v)} fire damage at ${speed} s weapon speed [VERIFY Q93]` }
+        : null;
+    },
+  },
   // "an additional $s2% damage if the target is afflicted by Immolate"
   Incinerate: {
     multiplier: ({ ctx, spell }) =>
@@ -307,7 +328,9 @@ function chancesFor(
   mods: ModTotals,
 ): RollChances | string {
   const kind = kindOf(spell);
-  const critMod = mods.flat(OP.CRIT_CHANCE);
+  // Phase 9: rotation uptime crit of melee attacks (Elemental Devastation)
+  const meleeCrit = kind === "melee" ? ctx.effects.reduce((a, fx) => a + (fx.meleeCritPct ?? 0), 0) : 0;
+  const critMod = mods.flat(OP.CRIT_CHANCE) + meleeCrit;
   const hitMod = mods.flat(OP.HIT_CHANCE);
   let c: RollChances;
   if (kind === "spell") c = spellChances(ctx.view, hitMod, critMod);
@@ -490,8 +513,11 @@ export function evaluateAbility(
     return {
       key,
       available: false,
-      reason: "server-scripted heal: its amount is not in the client data (L37)",
+      reason: "server-scripted heal: its amount is not in the client data",
     };
+  // Phase 9: a scripted ability heals or deals damage with the spells its tooltip names (Spell.links)
+  const scripted = procSpell ? null : scriptedCast(ctx.book, spell, ctx.healer === true);
+  if (scripted) spell = scripted.spell;
   const kind = kindOf(spell);
   const script = SCRIPTS[key];
   const slot: AttackSlot | null =
@@ -579,6 +605,10 @@ export function evaluateAbility(
       },
     }),
   );
+  if (scripted) {
+    if (scripted.ticks > 1) for (const p of parts) if (p.kind === "direct") p.count *= scripted.ticks;
+    notes.push(scripted.note);
+  }
   // combo points are awarded on a landed hit; an ability without damage (Slice and Dice) always "lands"
   const land = parts[0]?.chances.land ?? 100;
   comboPoints *= land / 100;
@@ -715,7 +745,9 @@ export function evaluateWhite(ctx: DamageContext, slot: AttackSlot, extraAp = 0)
   const o = ctx.view[slot];
   if (!w || !o) return null;
   const skill = ctx.stats.weaponSkill[slot]?.value ?? ctx.level * 5;
-  const t = whiteTable(o, slot, skill, ctx.view.level);
+  const meleeCrit = slot === "ranged" ? 0 : ctx.effects.reduce((a, fx) => a + (fx.meleeCritPct ?? 0), 0);
+  const ov = meleeCrit > 0 ? { ...o, crit: { ...o.crit, value: o.crit.value + meleeCrit } } : o;
+  const t = whiteTable(ov, slot, skill, ctx.view.level);
   const mult = damageMultiplier(ctx, slot === "ranged" ? "Auto Shot" : "Melee", 1, slot, []);
   const normalHit =
     (w.perSwing + (extraAp / AP_PER_DPS) * w.speed) *

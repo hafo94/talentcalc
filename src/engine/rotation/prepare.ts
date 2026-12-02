@@ -1,5 +1,12 @@
 import type { ClassSpellFile, SpecRotation, Spell, Talent } from "@/data/types";
-import { buildSpellbook, type Spellbook } from "@/engine/abilities";
+import {
+  buildSpellbook,
+  effectValue,
+  imbueOf,
+  imbueStatEffects,
+  talentModSources,
+  type Spellbook,
+} from "@/engine/abilities";
 import { CAT_FORM, formMask } from "@/engine/combat";
 import {
   assemble,
@@ -7,6 +14,7 @@ import {
   type AssembleArgs,
   type Assembled,
   type CharacterStats,
+  mapTalents,
   type SourcedEffect,
 } from "@/engine/stats";
 import { activeHandlers, type ActiveHandler } from "@/engine/talents/special";
@@ -57,6 +65,23 @@ export function prepareDamage(a: PrepareArgs): Prepared {
         ]
       : []),
     ...selfBuffEffects(selfBuffs),
+    // Phase 9: Rockbiter Weapon attack power with its talent modifiers (Elemental Weapons)
+    ...imbueStatEffects(
+      selfBuffs.some((s) => s.effects.some((e) => e.effect === 360))
+        ? imbueOf(
+            selfBuffs,
+            book.spells,
+            talentModSources(
+              mapTalents(a.talents, a.weapons, mask, a.petActive ?? false).spellMods,
+              a.talents,
+            ),
+            a.spellClassSet,
+            (a.weapons.mainHand?.speedMs ?? 0) / 1000,
+            effectValue,
+            a.level,
+          )
+        : null,
+    ),
     ...handlers.flatMap((h) => h.handler.stats?.(h.args, { weapons: a.weapons, form, level: a.level }) ?? []),
     ...(a.petOwnerEffects ?? []),
   ];

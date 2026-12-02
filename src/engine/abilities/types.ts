@@ -30,12 +30,14 @@ export interface RotationEffect {
   meleeHastePct?: number; // white melee swing speed (Flurry)
   ragePerMinute?: number;
   extraDps?: number; // damage not tied to a rotation entry (Deep Wounds, extra attacks, Nightfall)
+  meleeCritPct?: number; // Phase 9: + crit chance of melee attacks, white and special (Elemental Devastation uptime)
 }
 
 /** Phase 8: healing assumptions (Healing panel, URL tag 9). */
 export interface HealSettings {
   overhealPct: number; // % of raw healing and absorbs assumed wasted (0..90)
   targets: number; // injured targets reached by group and chain heals (1..5)
+  mendingHeals?: number; // Phase 9: Prayer of Mending heals per cast (1..its charges; default: all charges)
 }
 /** Owner decision (Phase 8 plan): 20% overheal, 3 injured targets in a party. [assumption, not a game fact] */
 export const DEFAULT_HEAL_SETTINGS: HealSettings = { overhealPct: 20, targets: 3 };
@@ -56,6 +58,8 @@ export interface DamageContext {
   rotationAbilities: ReadonlySet<string>; // learned abilities of the rotation (Incinerate checks Immolate)
   abilityHooks: readonly AbilityHook[]; // talent handlers (section 7)
   heal: HealSettings; // Phase 8
+  /** Phase 9: the rotation heals (role "healer"): a spell that can heal or damage (Holy Shock, Penance) heals. */
+  healer?: boolean;
 }
 
 /** One damage component of a cast: `count` hits (or ticks) of `perHit` (after multipliers and mitigation, no crit). */

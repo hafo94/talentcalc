@@ -322,6 +322,56 @@ const HANDLERS: SpecialHandler[] = [
     name: "Lone Wolf",
     modeled: "+20% damage (aura 79) while no pet is active; choosing a pet in the Pet panel turns it off.",
   },
+  // ---- Phase 9: Shaman audit (docs/audits/shaman-talents.md) ----
+  {
+    spellId: 408498,
+    name: "Maelstrom Weapon",
+    modeled:
+      "Main-hand hits add a stack at x procs per minute (weapon speed); every 5 stacks cast a free, instant Lightning Bolt (expected value; melee keeps swinging).",
+    rotation: (h, r, ctx) => {
+      const lbs = maelstromBoltsPerMinute(h.values, r, ctx);
+      if (lbs <= 0) return [];
+      const lb = evaluateAbility({ ability: "Lightning Bolt", kind: "filler" }, ctx);
+      if (!lb.available) return [];
+      const boost = stormstrikeBoost(r, ctx, lbs);
+      return [
+        { label: h.label, extraDps: (lbs * lb.expected * (1 + (boost.pct / 100) * boost.share)) / MINUTE },
+      ];
+    },
+  },
+  {
+    spellId: 17364,
+    name: "Stormstrike",
+    modeled:
+      "Stormstrike's debuff: the next Lightning Bolt, Chain Lightning or Earth Shock within 12 s deals x% more (share of those casts that follow a Stormstrike).",
+    rotation: (_h, r, ctx) => {
+      const mw = ctx.talents.find((t) => t.talent.spellId === 408498 && t.rank > 0);
+      const lbs = mw ? maelstromBoltsPerMinute(mw.talent.ranks[mw.rank - 1]?.values ?? [], r, ctx) : 0;
+      const b = stormstrikeBoost(r, ctx, lbs);
+      const pct = b.pct * b.share;
+      return pct > 0
+        ? [
+            {
+              label: "Stormstrike (debuff)",
+              damagePct: { schools: ["nature"], pct, abilities: [...STORMSTRIKE_SPELLS] },
+            },
+          ]
+        : [];
+    },
+  },
+  {
+    spellId: 30160,
+    name: "Elemental Devastation",
+    modeled: "Crits of direct damage spells give +x% melee crit for 10 s (average uptime).",
+    rotation: (h, r) => {
+      if (!r.white.mainHand && !r.casts.some((c) => c.ability.kind === "melee")) return [];
+      const crits = r.casts
+        .filter((c) => c.ability.kind === "spell" && c.ability.expectedDirect > 0)
+        .reduce((a, c) => a + c.perMinute * landed(c.ability) * critOfLanded(c.ability), 0);
+      const pct = v(h, 0) * uptime(crits, ELEMENTAL_DEVASTATION_SEC);
+      return pct > 0 ? [{ label: h.label, meleeCritPct: pct }] : [];
+    },
+  },
   // ---- Phase 8: healing talents (section 4.2) ----
   {
     spellId: 20210,
@@ -415,6 +465,38 @@ const HANDLERS: SpecialHandler[] = [
     },
   },
 ];
+
+/** src: Elemental Devastation tooltip: "increase your chance to get a Critical Strike with melee attacks by x% for 10 sec". */
+const ELEMENTAL_DEVASTATION_SEC = 10;
+/** src: Stormstrike tooltip (71139): "your next Lightning Bolt, Chain Lightning, or Earth Shock spell by 20% for 12 sec"
+ * (aura 271 mask 0x100003 = Lightning Bolt, Chain Lightning, Earth Shock). */
+const STORMSTRIKE_SPELLS = ["Lightning Bolt", "Chain Lightning", "Earth Shock"] as const;
+const STORMSTRIKE_SEC = 12;
+
+/** Maelstrom Weapon: free Lightning Bolts per minute (values: [-% per stack, procs per minute, max stacks]). */
+function maelstromBoltsPerMinute(values: readonly number[], r: RotationResult, ctx: DamageContext): number {
+  const speed = ctx.stats.weapons.mainHand?.speed ?? 0;
+  const ppm = values[1] ?? 0;
+  const stacks = Math.max(1, values[2] ?? 1);
+  return (weaponHitsPerMinute(r, true) * Math.min(1, (speed * ppm) / MINUTE)) / stacks;
+}
+/**
+ * Stormstrike debuff (aura 271 value) and the share of eligible casts that follow a Stormstrike within 12 s:
+ * min(1, Stormstrikes x P(an eligible cast within 12 s) / eligible casts), eligible = rotation casts + Maelstrom bolts.
+ */
+function stormstrikeBoost(r: RotationResult, ctx: DamageContext, extraPerMinute: number) {
+  const ss = castsOf(r, "Stormstrike");
+  const a = ss[0]?.ability;
+  const pct = a?.spell.effects.find((e) => e.aura === 271)?.base ?? 0;
+  const ssPerMinute = ss.reduce((s, c) => s + c.perMinute * landed(c.ability), 0);
+  const eligible =
+    r.casts
+      .filter((c) => (STORMSTRIKE_SPELLS as readonly string[]).includes(c.key))
+      .reduce((s, c) => s + c.perMinute, 0) + extraPerMinute;
+  if (pct <= 0 || ssPerMinute <= 0 || eligible <= 0 || !ctx.talents.length) return { pct: 0, share: 0 };
+  const share = Math.min(1, (ssPerMinute * uptime(eligible, STORMSTRIKE_SEC)) / eligible);
+  return { pct, share };
+}
 
 /** src: Illumination tooltip (Forever): "your Flash of Light, Holy Light, Light's Vigil, or Holy Shock heal spell". */
 const ILLUMINATION_SPELLS = new Set(["Flash of Light", "Holy Light"]);

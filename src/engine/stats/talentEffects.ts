@@ -55,7 +55,15 @@ const WEAPON_SKILL_LINES = new Set(Object.keys(WEAPON_SKILL_LINE_SUBCLASSES).map
 /** Phase 6: talents active only without a pet. Lone Wolf (415370): "while you do not have an active pet". */
 export const NO_PET_TALENTS: ReadonlySet<number> = new Set([415370]);
 
-export type NotModeledReason = "spellMod" | "special" | "unsupported" | "ability" | "inactive";
+export type NotModeledReason =
+  | "spellMod"
+  | "special"
+  | "unsupported"
+  | "ability"
+  | "inactive"
+  | "noEffect" // Phase 9: threat, defensive, utility, or only spells outside the rotation (derive)
+  | "manaOnly" // Phase 9: mana cost or regeneration only (sustainable DPS/HPS, time to OOM)
+  | "simOnly"; // Phase 9: a burst cooldown of the rotation (the analytical model skips bursts, L28)
 export interface NotModeled {
   nodeId: number;
   name: string;

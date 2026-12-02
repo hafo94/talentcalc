@@ -26,6 +26,8 @@ function toStateEval(st: PetState, key: string): StateEval {
     white: { mainHand: w, offHand: null, ranged: null },
     whiteSpread: { mainHand: spread, offHand: 0, ranged: 0 },
     windfury: null,
+    windfuryProc: null,
+    imbueProc: null,
     sealOfCommand: null,
     extraDps: [],
     ragePerSec: 0,
