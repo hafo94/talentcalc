@@ -162,7 +162,7 @@ describe("golden: weapon attacks (special table: 8% miss, 6.5% dodge, crit -2.4%
       race: "HUMAN",
       weapons: REAPER,
       bonus: { holySpellPower: 200 },
-      rotation: "paladin-holy",
+      rotation: "paladin-protection", // Phase 8: Holy is a healing rotation; Protection keeps the Holy Strike entry
     });
     near(r.ability("Holy Strike").hit, 242.56428571428572);
     near(r.ability("Holy Strike").expected, 212.680972125);

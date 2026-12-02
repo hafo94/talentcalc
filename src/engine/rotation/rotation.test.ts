@@ -71,7 +71,9 @@ describe("every rotation with its spec at max rank", () => {
         rotation: r.id,
       });
       const rot = d.result.rotation;
-      expect(Number.isFinite(rot.dps) && rot.dps > 0).toBe(true);
+      // Phase 8: healer rotations heal (no damage)
+      const out = r.role === "healer" ? rot.effectiveHps : rot.dps;
+      expect(Number.isFinite(out) && out > 0).toBe(true);
       for (const c of rot.casts) expect(Number.isFinite(c.dps) && c.perMinute >= 0).toBe(true);
       const expected = (reason: string) =>
         reason.endsWith("is the builder") || reason.endsWith("simulation only");

@@ -1,10 +1,12 @@
 import type { SpecRotation, Spell, Talent } from "@/data/types";
 import {
+  DEFAULT_HEAL_SETTINGS,
   buffModSources,
   evaluateWhite,
   talentModSources,
   type AbilityEval,
   type DamageContext,
+  type HealSettings,
   type RotationEffect,
   type Spellbook,
 } from "@/engine/abilities";
@@ -25,6 +27,7 @@ export interface DamageInput {
   spellMods: readonly SpellMod[];
   selfBuffs: readonly Spell[];
   handlers: readonly ActiveHandler[];
+  heal?: HealSettings; // Phase 8: overheal and injured targets (default DEFAULT_HEAL_SETTINGS)
 }
 export interface DamageResult {
   rotation: RotationResult;
@@ -53,6 +56,7 @@ export function evaluateDamage(input: DamageInput): DamageResult {
     effects: [],
     rotationAbilities: new Set(),
     abilityHooks: input.handlers.flatMap((h) => (h.handler.ability ? [h.handler.ability(h.args)] : [])),
+    heal: input.heal ?? DEFAULT_HEAL_SETTINGS,
   };
   const pass = (ctx: DamageContext) => {
     const evals = evaluateEntries(input.rotation, ctx);

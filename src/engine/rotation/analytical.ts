@@ -16,7 +16,7 @@ import {
   rageConversion,
 } from "@/engine/combat";
 import { simOnlyReason } from "./conditions";
-import type { CastLimit, CastLine, RotationResult, WhiteLine } from "./types";
+import type { CastLimit, CastLine, ManaModel, RotationResult, WhiteLine } from "./types";
 
 const MINUTE = 60;
 
@@ -72,11 +72,16 @@ export function runRotation(input: RotationInput): RotationResult {
   const builder = builders[0]?.ability as AbilityResult | undefined;
   let builderCasts = 0;
 
+  const overheal = 1 - Math.min(100, Math.max(0, ctx.heal.overhealPct)) / 100;
   const push = (entry: RotationEntry | null, a: AbilityResult, n: number, limit: CastLimit) => {
     const dotCap = a.durationSec > 0 ? MINUTE / a.durationSec : Infinity;
     const dmg =
       n * (a.expectedDirect + a.extras.reduce((s, x) => s + x.value, 0)) +
       Math.min(n, dotCap) * a.expectedPeriodic;
+    // Phase 8: a periodic heal is clipped like a DoT only on a "dot" entry (one target); other entries spread their
+    // HoTs over the injured targets
+    const hotCasts = entry?.kind === "dot" ? Math.min(n, dotCap) : n;
+    const heal = n * (a.expectedHeal - a.expectedHealPeriodic) + hotCasts * a.expectedHealPeriodic;
     casts.push({
       key: a.key,
       entry,
@@ -85,6 +90,8 @@ export function runRotation(input: RotationInput): RotationResult {
       damagePerMinute: dmg,
       dps: dmg / MINUTE,
       limit,
+      healingPerMinute: heal,
+      hps: (heal * overheal) / MINUTE,
     });
   };
 
@@ -251,6 +258,13 @@ export function runRotation(input: RotationInput): RotationResult {
   const dps = casts.reduce((s, c) => s + c.dps, 0) + whiteDps + extras.reduce((s, x) => s + x.dps, 0);
   const manaPerSecond = power === "mana" || !limited ? spent / MINUTE : 0;
   const mana = ctx.stats.mana?.value ?? 0;
+  const healing = casts.reduce((s, c) => s + c.healingPerMinute, 0) / MINUTE;
+  const effectiveHps = casts.reduce((s, c) => s + c.hps, 0);
+  const returned =
+    manaPerSecond > 0
+      ? casts.reduce((s, c) => s + (c.ability.power === "mana" ? c.perMinute * c.ability.manaReturn : 0), 0) /
+        MINUTE
+      : 0;
   return {
     rotation,
     power,
@@ -263,6 +277,48 @@ export function runRotation(input: RotationInput): RotationResult {
     manaPerSecond,
     oomSeconds: manaPerSecond > 0 && mana > 0 ? mana / manaPerSecond : null,
     skipped,
+    hps: healing,
+    effectiveHps,
+    mana: manaPerSecond > 0 ? manaModel(ctx, mana, manaPerSecond, returned, dps, effectiveHps) : null,
+  };
+}
+
+/**
+ * Phase 8 mana model (section 4.3): the rotation spends `spent` per second and gets `returned` back from its casts;
+ * while it casts, regeneration is MP5 plus the "while casting" share of Spirit regeneration (five-second rule). Out of
+ * mana, the player stops casting until the pool refills at the full rate (MP5 + Spirit; the 5 s delay is ignored), so
+ * the sustainable share of casting time f solves f (spent - returned) = f regenCasting + (1 - f) regenIdle.
+ */
+export function manaModel(
+  ctx: DamageContext,
+  max: number,
+  spent: number,
+  returned: number,
+  dps: number,
+  hps: number,
+): ManaModel {
+  const r = ctx.stats.manaRegen;
+  const mp5 = (r?.mp5.value ?? 0) / 5;
+  const spirit = r?.spirit.value ?? 0;
+  const whileCasting = Math.min(100, Math.max(0, r?.whileCasting.value ?? 0)) / 100;
+  const regenCasting = mp5 + spirit * whileCasting;
+  const regenIdle = mp5 + spirit;
+  const drain = Math.max(0, spent - returned);
+  const net = drain - regenCasting;
+  const sustainable = net <= 0 ? 1 : Math.min(1, regenIdle / (net + regenIdle));
+  return {
+    max,
+    spent,
+    returned,
+    regenCasting,
+    regenIdle,
+    net,
+    oomSeconds: net > 0 && max > 0 ? max / net : null,
+    sustainable,
+    sustainableDps: dps * sustainable,
+    sustainableHps: hps * sustainable,
+    dpm: drain > 0 ? dps / drain : 0,
+    hpm: drain > 0 ? hps / drain : 0,
   };
 }
 
@@ -289,6 +345,8 @@ function procLine(seal: Spell, mh: WhiteLine, casts: CastLine[], ctx: DamageCont
     damagePerMinute: dmg,
     dps: dmg / MINUTE,
     limit: "procs",
+    healingPerMinute: 0,
+    hps: 0,
   });
 }
 

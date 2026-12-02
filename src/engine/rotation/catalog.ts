@@ -7,6 +7,7 @@ import type {
   Spell,
   Talent,
 } from "@/data/types";
+import { healsOf } from "@/engine/abilities";
 import { selfApplied } from "./selfBuffs";
 
 /** One ability the rotation editor offers. `id` is its stable URL key (section 5.2). */
@@ -55,6 +56,11 @@ export function suggestKind(s: Spell): RotationEntryKind {
   );
   if (s.effects.some((e) => (e.pointsPerCombo ?? 0) !== 0)) return "finisher";
   if (s.effects.some((e) => e.effect === 30 && e.misc[0] === COMBO_POINTS)) return "builder";
+  // Phase 8: a heal-only HoT keeps one target like a DoT; other heals are fillers or cooldowns
+  if (!direct && !periodic && healsOf(s)) {
+    if (!s.effects.some((e) => e.effect === 10 || e.aura === 69)) return "dot";
+    return s.cooldownMs > 0 || s.categoryCooldownMs > 0 ? "cooldown" : "filler";
+  }
   if (!direct && !periodic) return "burst";
   if (periodic && !direct && !s.channeled) return "dot";
   if (s.gcdMs === 0 && s.effects.some((e) => e.effect === 17) && s.cooldownMs === 0) return "nextSwing";
@@ -63,8 +69,8 @@ export function suggestKind(s: Spell): RotationEntryKind {
 }
 
 /**
- * Abilities of a class for the rotation editor: rank chains and talent abilities that deal damage, are buff cooldowns,
- * or appear in a default rotation. Sorted by name. Pure.
+ * Abilities of a class for the rotation editor: rank chains and talent abilities that deal damage, heal (Phase 8), are
+ * buff cooldowns, or appear in a default rotation. Sorted by name. Pure.
  */
 export function abilityCatalog(
   file: ClassSpellFile,
@@ -79,7 +85,9 @@ export function abilityCatalog(
   const out = new Map<string, CatalogAbility>();
   const add = (name: string, id: number, top: Spell | undefined, talent: string | null) => {
     if (!top || out.has(name)) return;
-    if (!defaults.has(name) && (top.passive || (!damaging(top, spells) && !burst(top)))) return;
+    // Phase 8: heals and absorbs are offered too (hybrids, Prayer of Healing, Chain Heal ...)
+    if (!defaults.has(name) && (top.passive || (!damaging(top, spells) && !burst(top) && !healsOf(top))))
+      return;
     const entry = defaults.get(name) ?? { ability: name, kind: suggestKind(top) };
     out.set(name, { name, id, icon: top.icon, talent, entry: structuredClone(entry) });
   };
