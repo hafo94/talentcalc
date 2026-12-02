@@ -286,3 +286,73 @@ All insight numbers are differences of the analytical `derive` (`reference: fals
 - **Simulated weights** (`src/engine/sim/weights.ts`): every variant runs with the same seed (common random numbers), and a pair's 95% CI comes from the per-iteration
   differences, which is far narrower than two independent runs.
 - **Compare**: build A (pinned) and B (current) are each evaluated against their own selected target with the same code as the panels; the table shows B - A.
+
+## 9. Healing, mana and leveling (Phase 8)
+
+One evaluator serves damage and healing: heals are `heal`/`absorb` parts of `AbilityResult.parts` and the simulator samples them like damage.
+
+### 9.1 Heal parts (`healParts`, per effect in index order)
+```
+hp = stats.healingPower;  group = clamp(round(targets), 1, 5)
+mult = Π (1 + healingDonePct/100) (aura 136; school filter);  critMult = 1 + 0.5 × (1 + Σ healCritPct(school)/100) × mods.mult(15)
+chances = { land 100, crit: cantCrit ? 0 : sheetSpellCrit + mods.flat(7), critBonus 0.5 }
+effect 10:   avg = (effectValue + spCoef × hp) × mult × mods.mult(0); range from variance (bonus part fixed)
+             chainTargets > 1: parts j = 0..min(chain, group)-1 with avg × 0.5^j, count 1
+             target 20 / 132: count = group, else 1
+             Swiftmend: base = Rejuvenation's periodic heal per tick × its ticks (evaluateAbility("Rejuvenation")), spPart 0, variance 0
+aura 8 (effect 6 or 35): ticks = floor(duration / period); tick = (effectValue + spCoef × hp) × mult × mods.mult(22); count = ticks × (group ? group : 1)
+aura 69 (ally/self): value = effectValue + spCoef × hp; no crit, no multipliers (op 3 "effect 1" mods via effectValue)
+expectedHeal = Σ heal parts count × perHit × (1 + crit × (critMult − 1)) + absorbs + healExtras;  effectiveHeal = expectedHeal × (1 − overheal)
+hpm = effectiveHeal / (cost − manaReturn);  dpm = expected / (cost − manaReturn)   (mana costs only; net cost ≥ 1)
+```
+
+### 9.2 Handlers (expected values per cast)
+Illumination: `crit × v0% × v1% × base cost` (base cost = SpellPower amount + % of base mana) for Holy Light and Flash of Light.
+Divine Aegis: `v0% × Σ direct heal parts count × perHit × crit × critMult`. Holy Binding: `v0% × expected direct Flash Heal`.
+Bloom: `v0% × Spirit` per Rejuvenation/Regrowth cast. Water Shield: `crit × land × 2% × max mana` per mana-costing spell cast.
+
+### 9.3 Analytical rotation and mana
+Unchanged priority model; per cast line `healing/min = n × (expectedHeal − expectedHealPeriodic) + h × expectedHealPeriodic`
+with `h = min(n, 60/duration)` on a `dot` entry, else `n`; `hps = healing/min × (1 − overheal) / 60`.
+Mana (`manaModel`, only when the rotation spends mana): `spent` = gross mana/s (as before), `returned` = Σ casts × manaReturn / 60,
+`casting = MP5/5 + spirit × min(100, whileCasting)/100`, `idle = MP5/5 + spirit`, `net = max(0, spent − returned) − casting`,
+`oom = max/net` (null if net ≤ 0), `sustainable = net ≤ 0 ? 1 : idle/(net + idle)`, `dpm = dps/drain`, `hpm = hps/drain`.
+
+### 9.4 Leveling (`levelingEstimate`)
+```
+ttk = mob.health / dps(owner + pet vs "same");  dr = min(cap, armor / (armor + 400 + 85 × mobLevel));  taken = mobDps × (1 − dr) × ttk
+manaPerKill = max(0, (spent − returned − casting) × ttk)  (null without mana);  killsPerBar = max / manaPerKill
+self-heal: casts = taken / heal(raw, 1 target); mana = casts × cost; seconds = casts × max(cast, GCD); eat = 0
+else eat = taken / (food/5)
+drink = (manaPerKill + heal mana) / (drink/5 + idle regen);  downtime = heal seconds + max(eat, drink)
+killsPerHour = 3600 / (ttk + downtime + 10)
+```
+The leveling rotation = the evaluated rotation, or for `role: "healer"` the spec default's `solo` entries (same self-buffs and form).
+The leveling evaluation runs with overheal 0 / 1 target. `derive(..., { reference: false })` skips it (insight, weights).
+
+### 9.5 Simulator
+`resolve`: damage parts as before (heal/absorb parts skipped in the damage loop and for `landed`); then every direct heal/absorb
+part `count` times (`direct()` routes heal parts to `heal()`: crit roll, uniform range; absorbs fixed), the periodic heal part:
+`dot` entry → the entry's dot slot (flag `heal`), else `applyHot` = one independent instance per target (`count / healTicks`)
+with `HOT_TICK` events; then `healExtras` (as heals) and `manaReturn` (`gain`). Channels: a heal part heals per channel tick.
+`requires` is satisfied by an active HoT instance of the required entry (Swiftmend). Mana rate += `mp5PerSec` always.
+`heal(raw)`: amount = raw × (1 − overheal), counted per source (`healing`, hits/ticks/crits) and in `FightTotals.healing`.
+
+### 9.6 Decision: bonus healing
+`CharacterStats.healingPower` = bonus "Spell power (all schools)" + bonus "Bonus healing" + item stat 45 (spell power) + item stat 41 (healing) + aura 135 + aura 175 shares.
+Not item stat 42 (spell damage), not school spell power, not aura 13. Forever (modern client) is TBC-style: Captain Rackmore's Tiller has 41 = 6 and 42 = 2;
+Brilliant Wizard Oil's spell 25113 has aura 13 = 36 and aura 135 = 36; Flask of Supreme Power has only aura 13 (damage only). [VERIFY Q85]
+
+### 9.7 Cross-check: analytical vs simulated HPS
+Unlimited mana, 300 bonus healing, all talents of the healing spec, 200 iterations x 180 s, default overheal 20% and 3 injured targets. Real mana (the same sim with
+"Unlimited mana" off) and the analytical sustainable share are shown for comparison.
+
+| Rotation | Analytical HPS (effective) | Simulated HPS | Difference | Sustainable share | Simulated HPS, real mana |
+|---|---|---|---|---|---|
+| Holy priest | 824.1 | 814.8 | -1.1% | 8.5% | 97.4 |
+| Discipline priest | 555.9 | 547.8 | -1.5% | 8.8% | 81.9 |
+| Holy paladin | 654.1 | 657.8 | +0.6% | 5.8% | 76.4 |
+| Restoration shaman | 836.3 | 833.2 | -0.4% | 8.2% | 99.6 |
+| Restoration druid | 815.3 | 803.4 | -1.5% | 6.4% | 89.4 |
+
+The test (`S-H`, `src/engine/sim/sim.test.ts`) requires |difference| < 3%. The raw (before overheal) HPS is the effective HPS / 0.8.

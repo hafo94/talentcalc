@@ -232,3 +232,23 @@ Import rule: insight, weights and compare live in `src/state` because they are d
 `engine/sim/weights.ts` only imports `engine/sim/run` and types. The insight and weight functions call `derive` with `{ reference: false }`; the panels never do.
 `useDerived` memoizes one result for all callers. Tree totals, the heat map and analytical weights run in `requestIdleCallback` (timeout 500 ms; `setTimeout(0)` on
 Safari) and their effects cancel the pending callback on every input change; the tooltip impact is a synchronous memo (at most 2 light derives).
+
+## Phase 8: healing, mana, leveling
+
+```
+src/engine/stats/{types,constants,character,talentEffects,assemble}.ts  healingPower, manaRegen, armor; auras 50/85/134/135/136/175; SPIRIT_REGEN moved here
+src/engine/abilities/heal.ts        NEW: healParts, healChances, HEAL_CRIT_BONUS, CHAIN_HEAL_JUMP_FACTOR, PARTY_SIZE, SCRIPTED_HEALS
+src/engine/abilities/{types,evaluate,mods}.ts   HealSettings, DEFAULT_HEAL_SETTINGS, heal fields on AbilityResult, partExpected export
+src/engine/talents/special/handlers.ts           5 healing handlers (27 total)
+src/engine/rotation/{types,analytical,evaluate}.ts   CastLine.healingPerMinute/hps, RotationResult.hps/effectiveHps/mana, manaModel, DamageInput.heal
+src/engine/sim/{types,model,engine,run,petModel,constants}.ts   heal events, HoT instances, MP5, hps Summary
+src/engine/leveling/index.ts        NEW: REST_TIERS, PULL_SEC, restTier, levelingEstimate (pure; imports only abilities types)
+src/state/{charCode,character,derived,insight}.ts   tag 9, bonus keys 20-22, heal settings + selfHeal, LevelingView, Snapshot.hps
+src/ui/results/{HealingPanel,LevelingPanel}.tsx, healText.ts (NEW), DamagePanel, ComparePanel; ui/abilities/AbilityCard;
+src/ui/character/{BonusStats,effectText}; ui/stats/{StatsPanel,useDerived}; ui/sim/SimPanel; ui/talents/TalentTooltip; App.tsx
+data/manual/{rotations,buffs}.json
+```
+
+Heals are parts of `AbilityResult` (`DamagePart.heal`/`absorb`); the simulator samples them like damage. URL tag 9 = `[overhealPct, targets, selfHeal]` (omitted at 20/3/0), bonus keys 20 healing, 21 mp5, 22 armor. Goldens: `#v2.priest.60.0..CQMoBQE`, `#v2.priest.60.0..AwgU2AQVKBboBw`.
+
+Import direction: `stats` <- `combat` <- `abilities` (incl. `heal`) <- `talents/special` <- `rotation` <- `pets` <- `sim`; `leveling` imports only `abilities` types; `state/derived` calls `levelingEstimate`.

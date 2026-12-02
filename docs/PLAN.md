@@ -20,7 +20,8 @@ Status legend: ⬜ not started · 🟨 in progress · ✅ done · ⛔ blocked
 | 4 | Damage engine (analytical) | ✅ | Per-ability hit/crit/avg damage; talent effects applied; live DPS for default rotations |
 | 5 | Rotations & simulation | ✅ | Rotation editor, Web Worker sim, DPS ± stdev, damage breakdown |
 | 6 | Pets | ✅ | Hunter + Warlock pet damage included in total DPS |
-| 7 | Insight, levels & polish | ⬜ | Talent-impact tooltips, stat weights, level selector with level-based targets, compare builds, mobile, deploy |
+| 7 | Insight, levels & polish | ✅ | Talent-impact tooltips, stat weights, level selector with level-based targets, compare builds, mobile, deploy |
+| 8 | Healing, mana efficiency & leveling | ✅ | HPS for 5 healer specs and hybrids, DPM/HPM, mana model with sustainable DPS/HPS, healing in the simulator, leveling panel, compare |
 
 ---
 
@@ -124,8 +125,22 @@ Output: pipeline v4 (`pets/<owner>.json`), `src/engine/pets`, `src/engine/sim/pe
 
 Output: manual `level1`/`minLevel` data, `src/state/{insight,weights,compare}.ts`, `src/engine/sim/weights.ts`, `src/engine/stats/levels.ts`, Stat weights and Compare panels, `tools/refresh_build.py`. 59 pipeline tests, 315 Vitest tests, 39 Playwright tests. Open items: Q76–Q82.
 
+## Phase 8 — Healing, mana efficiency & leveling ✅
+- [x] Heal evaluator: direct heals, HoTs (also party auras), absorbs, chain heals (x0.5 per jump), group heals (injured targets 1-5), heal crit 150% + Holy Power, overheal % (default 20)
+- [x] Bonus healing (item stats 45 + 41, aura 135/175; not 42, not school spell power), MP5 (stat 43, aura 85, buffs), regen while casting (aura 134), armor
+- [x] Healing talents: generic (SpellModOp 0/22/7/10/14, auras 50/134/135/136/175) + 5 handlers (Illumination, Divine Aegis, Holy Binding, Bloom, Water Shield); Swiftmend scripted
+- [x] Healing rotations for Discipline/Holy priest, Holy paladin, Restoration shaman and druid (tier 2; old damage entries kept as `solo`); heals in the rotation editor
+- [x] Mana model: spent/returned/regen, time to OOM with regen, sustainable DPS/HPS, DPM/HPM per card and rotation (L7, L31)
+- [x] Simulator: heal events, HoT instances, MP5, HPS ± stdev, heal breakdown; within 3% of analytical for the 5 healers
+- [x] Leveling panel: same-level mob, time to kill, mana per kill, kills per bar, damage taken, self-heal or eating, drinking, kills per hour; in Compare
+- [x] Buffs: Blessing of Wisdom, Mana Spring Totem, Nightfin Soup, Brilliant Mana Oil; Brilliant Wizard Oil healing
+- [x] URL tag 9 (overheal, targets, self-heal) and bonus keys 20-22; talent tooltips show HPS
+- [x] Decision: "Unlimited mana" stays on by default (naked characters are at 6-9% sustainable; revisit with L1)
+
+Output: `src/engine/abilities/heal.ts`, `src/engine/leveling`, Healing and Leveling panels, 27 talent handlers. 59 pipeline tests, 347 Vitest tests, 49 Playwright tests. Open items: Q84-Q90.
+
 ## Planned phases complete
-Phases 0–7 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md).
+Phases 0–8 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md).
 
 ## Launch polish (2026-12-02)
 - [x] L33: data refreshed to build 1.60.1.71139 (report in `docs/research/`; no golden moved; Fengus' Ferocity manual value fixed)
@@ -135,11 +150,12 @@ Phases 0–7 are done. Further work is driven by [KNOWN_LIMITS](KNOWN_LIMITS.md)
 
 ## Next ideas
 2. L1: full item slots (armor export).
-3. L2: mana/MP5/spirit gear, then unlimited mana off by default.
+3. L1 item slots, then unlimited mana off by default (L40).
 4. L11/L12: promote tier-2 specs and add the next talent handlers.
 5. L15: more procs as simulator events.
 6. L22: totems, Shadowfiend, Infernal as timed pets.
 7. The companion addon (section 12 of the Phase 7 plan) to verify Q4/Q25/Q33/Q69/Q76 with character-sheet exports.
+8. L37: export the scripted heal spells (Holy Shock, Penance, Prayer of Mending) with a pipeline closure.
 
 ---
 
